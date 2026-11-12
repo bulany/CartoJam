@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rendezvous Planner — Travel Planner</title>
+    <meta name="description" content="Single traveler journey engine and spatial-temporal scrubber coordinating multi-leg itineraries and timezones." />
+    <meta property="og:title" content="Rendezvous Planner — Travel Planner" />
+    <meta property="og:description" content="Single traveler journey engine and spatial-temporal scrubber coordinating multi-leg itineraries and timezones." />
+    <meta property="og:type" content="website" />
+
+    <!-- Application CSS -->
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- 1. TOP BRANDING & NAVIGATION HEADER -->
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="brand-wrap">
+          <div class="brand-icon" aria-hidden="true">✈️</div>
+          <div class="brand-titles">
+            <h1>Rendezvous Planner</h1>
+            <p>Travel Planner</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-toggle-view" class="btn btn-toggle-view" title="Toggle between Itinerary Card View and 2D World Map">
+            <span id="toggle-view-icon">🗺️</span>
+            <span id="toggle-view-text">Map View</span>
+          </button>
+          <button id="btn-load-example" class="btn" title="Load Alice's journey: Sydney ➔ Abu Dhabi ➔ Paris ➔ Lyon">
+            ↺ Load Example Trip
+          </button>
+          <button id="btn-edit-trip" class="btn" title="Edit trip legs">
+            ✎ Edit Trip
+          </button>
+          <button id="btn-new-trip" class="btn" title="Launch step-by-step guided trip creation wizard">
+            ＋ New Trip
+          </button>
+          <button id="btn-share-link" class="btn btn-primary" title="Copy air-gapped shareable link">
+            🔗 Copy Share Link
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. THREE-TIER CLOCKS & DUAL-TRACK TIME SCRUBBER -->
+    <section class="scrubber-zone" aria-label="Master Journey Scrubber">
+      <div class="scrubber-zone-inner">
+        
+        <!-- A. THREE DYNAMIC TIME READOUTS (Origin, Current/Layover, Destination) -->
+        <div class="three-clocks-cluster">
+          <!-- Origin Time -->
+          <div class="clock-panel origin">
+            <span class="clock-panel-label">Origin Local Time</span>
+            <span id="clock-origin-time" class="clock-panel-time mono">--h--:--</span>
+            <span id="clock-origin-location" class="clock-panel-location">Sydney (SYD)</span>
+          </div>
+
+          <!-- Current / Layover Local Time -->
+          <div class="clock-panel current">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="clock-panel-label" id="current-stage-title" style="color: var(--layover-amber-light);">Current Local Time</span>
+              <span id="current-stage-status-chip" class="status-badge badge-in-air" style="font-size: 10px; padding: 2px 8px;">In Transit</span>
+            </div>
+            <span id="clock-current-time" class="clock-panel-time mono">--h--:--</span>
+            <span id="clock-current-location" class="clock-panel-location">Abu Dhabi (AUH)</span>
+          </div>
+
+          <!-- Destination Time -->
+          <div class="clock-panel destination">
+            <span class="clock-panel-label">Destination Local Time</span>
+            <span id="clock-dest-time" class="clock-panel-time mono">--h--:--</span>
+            <span id="clock-dest-location" class="clock-panel-location">Lyon (LYS)</span>
+          </div>
+        </div>
+
+        <!-- B. SCRUBBER CONTROLS & LIVE/COUNTDOWN STATUS -->
+        <div class="scrubber-controls-header">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button id="btn-snap-live" class="snap-live-btn" title="Toggle real-world live time synchronization">
+              <span class="pulsing-live-dot" aria-hidden="true"></span>
+              <span id="live-label">Snap to Live</span>
+            </button>
+            <span id="live-countdown-banner" class="live-countdown-banner" style="display: none;">
+              Trip commences in --
+            </span>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-muted);">
+            <span>Traveler: <strong id="traveler-name-display" style="color: #fff;">Alice</strong></span>
+            <span>•</span>
+            <span id="total-transit-badge" class="mono">Total Transit: 24h 40m</span>
+          </div>
+        </div>
+
+        <!-- C. DUAL-TRACK INTERACTIVE SCRUBBER BAR -->
+        <div id="dual-track-wrapper" class="dual-track-wrapper" role="slider" aria-label="Journey Scrubber" tabindex="0" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0">
+          <!-- Track 1: Upper Track (Stage Breakdown) -->
+          <div id="track-stage-breakdown" class="track-stage-breakdown"></div>
+
+          <!-- Track 2: Lower Track (Cumulative Transit Elapsed Progress) -->
+          <div class="track-cumulative">
+            <div id="cumulative-progress-fill" class="cumulative-fill" style="width: 0%;"></div>
+          </div>
+
+          <!-- Scrubber Needle with Horizontal Right-Facing Airplane Icon -->
+          <div id="scrubber-needle" class="scrubber-needle" style="left: 0%;">
+            <span id="needle-elapsed-counter" class="needle-counter-label counter-elapsed mono">0h 00m</span>
+            <div class="scrubber-needle-plane" title="Current Scrubbed Position">
+              <!-- Right pointing airplane icon -->
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" transform="rotate(90 12 12)"/>
+              </svg>
+            </div>
+            <span id="needle-remaining-counter" class="needle-counter-label counter-remaining mono">--</span>
+          </div>
+        </div>
+
+        <!-- D. OBSERVER / BROWSER LOCAL CLOCK (Positioned Below Scrubber) -->
+        <div class="viewer-clock-bar">
+          <span>Viewer Local Time: <strong id="clock-viewer-time" class="mono" style="color: #fff;">--h--:--</strong> (<span id="clock-viewer-tz">SYS</span>)</span>
+          <span id="clock-viewer-match-badge" class="matches-badge" style="display: none;">Matches Destination Time</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 3. MAIN CONTENT: DUAL VIEW (ITINERARY vs 2D WORLD MAP) -->
+    <main class="main-viewport">
+      <!-- VIEW 1: ITINERARY CARDS (AUTO-SCROLLING VERTICAL FEED) -->
+      <section id="itinerary-view-container" aria-label="Itinerary Stages"></section>
+
+      <!-- VIEW 2: 2D WORLD MAP (D3 SVG GEOJSON) -->
+      <section id="map-view-container" aria-label="2D Global Journey Map">
+        <svg id="world-map-svg" viewBox="0 0 960 500" preserveAspectRatio="xMidYMid meet"></svg>
+        <div style="position: absolute; bottom: 12px; left: 16px; background: rgba(17,24,39,0.85); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px 12px; font-size: 11.5px; color: var(--text-muted);">
+          <span>🗺️ Great-Circle Transit Path • <span id="map-current-leg-label" style="color: #38bdf8;">In flight</span></span>
+        </div>
+      </section>
+    </main>
+
+    <!-- 4. STEP-BY-STEP GUIDED WIZARD ("New Trip") -->
+    <div id="modal-wizard" class="modal-backdrop" role="dialog" aria-labelledby="wizard-modal-title" aria-modal="true">
+      <div class="wizard-dialog">
+        <div class="wizard-header">
+          <h2 id="wizard-modal-title">Create New Trip</h2>
+          <button id="btn-close-wizard" class="wizard-close-btn" aria-label="Close modal">&times;</button>
+        </div>
+
+        <div class="wizard-body">
+          <!-- Step 1: Traveler Name -->
+          <div class="step-card" id="wizard-step-1">
+            <div class="step-title">
+              <span class="step-badge">1</span>
+              <span>Who is traveling?</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="wizard-name-input">Traveler Name / Alias</label>
+              <input type="text" id="wizard-name-input" class="form-input" placeholder="e.g. Alice" value="Alice" />
+            </div>
+          </div>
+
+          <!-- Step 2: Add First / Next Leg -->
+          <div class="step-card" id="wizard-step-2">
+            <div class="step-title">
+              <span class="step-badge" id="wizard-leg-badge">2</span>
+              <span id="wizard-leg-title">Add First Leg</span>
+            </div>
+
+            <!-- Leg Type -->
+            <div class="form-group">
+              <label class="form-label">Transport Type</label>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-primary wizard-type-btn" data-type="flight">✈️ Flight</button>
+                <button type="button" class="btn wizard-type-btn" data-type="train">🚆 Train</button>
+                <button type="button" class="btn wizard-type-btn" data-type="car">🚗 Car / Taxi</button>
+              </div>
+            </div>
+
+            <!-- Dynamic Leg Fields -->
+            <div id="wizard-leg-fields" class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" id="lbl-leg-number">Flight Number</label>
+                <input type="text" id="wizard-leg-number" class="form-input" placeholder="e.g. EY47" value="EY47" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" id="lbl-carrier-name">Carrier / Airline</label>
+                <input type="text" id="wizard-carrier-name" class="form-input" placeholder="e.g. Etihad Airways" value="Etihad Airways" />
+              </div>
+
+              <!-- Origin Airport with Autocomplete -->
+              <div class="form-group" style="position: relative;">
+                <label class="form-label">Origin Airport / City</label>
+                <input type="text" id="wizard-origin-input" class="form-input" placeholder="e.g. Sydney or SYD" value="Sydney (SYD)" data-iata="SYD" autocomplete="off" />
+                <div id="wizard-origin-dropdown" class="autocomplete-dropdown"></div>
+              </div>
+
+              <!-- Destination Airport with Autocomplete -->
+              <div class="form-group" style="position: relative;">
+                <label class="form-label">Destination Airport / City</label>
+                <input type="text" id="wizard-dest-input" class="form-input" placeholder="e.g. Abu Dhabi or AUH" value="Abu Dhabi (AUH)" data-iata="AUH" autocomplete="off" />
+                <div id="wizard-dest-dropdown" class="autocomplete-dropdown"></div>
+              </div>
+
+              <!-- Departure Date & Time -->
+              <div class="form-group">
+                <label class="form-label">Departure Date & Local Time</label>
+                <input type="datetime-local" id="wizard-dep-time" class="form-input" />
+              </div>
+
+              <!-- Arrival Date & Time -->
+              <div class="form-group">
+                <label class="form-label">Arrival Date & Local Time</label>
+                <input type="datetime-local" id="wizard-arr-time" class="form-input" />
+              </div>
+            </div>
+
+            <!-- Automatic Math & Google Flight Card Preview -->
+            <div id="wizard-flight-preview" class="wizard-preview-card">
+              EY47 • SYD ➔ AUH • 14h 25m • Departs 08:10 AEDT • Arrives 14:35 GST
+            </div>
+          </div>
+
+          <!-- Configured Legs Overview in Wizard -->
+          <div id="wizard-configured-legs" style="display: flex; flex-direction: column; gap: 8px;"></div>
+        </div>
+
+        <div class="wizard-footer">
+          <button type="button" id="btn-wizard-add-another" class="btn btn-toggle-view">
+            ➕ Add Next Leg
+          </button>
+          <button type="button" id="btn-wizard-finish" class="btn btn-primary" style="padding: 9px 20px;">
+            Finish & View Trip
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. EDIT TRIP MODAL -->
+    <div id="modal-edit-trip" class="modal-backdrop" role="dialog" aria-labelledby="edit-modal-title" aria-modal="true">
+      <div class="wizard-dialog">
+        <div class="wizard-header">
+          <h2 id="edit-modal-title">Edit Itinerary Legs</h2>
+          <button id="btn-close-edit" class="wizard-close-btn" aria-label="Close modal">&times;</button>
+        </div>
+        <div class="wizard-body">
+          <div id="edit-legs-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+          <button type="button" id="btn-edit-add-leg" class="btn btn-toggle-view" style="align-self: flex-start;">
+            ➕ Add Leg
+          </button>
+        </div>
+        <div class="wizard-footer">
+          <button type="button" id="btn-edit-cancel" class="btn">Cancel</button>
+          <button type="button" id="btn-edit-save" class="btn btn-primary">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. TOAST NOTIFICATION -->
+    <div id="toast" role="status" aria-live="polite">Link copied to clipboard!</div>
+
+    <!-- External CDN Scripts (UMD Only) -->
+    <script src="https://unpkg.com/d3@7.8.5/dist/d3.min.js"></script>
+    <script src="https://unpkg.com/d3-geo@3.1.0/dist/d3-geo.min.js"></script>
+
+    <!-- Travel Data & Master App Engine -->
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

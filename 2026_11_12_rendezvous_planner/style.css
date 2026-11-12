@@ -1,0 +1,980 @@
+/* ==========================================================================
+   RENDEZVOUS PLANNER — Travel Planner
+   Single Traveler Journey Engine & Spatial-Temporal Scrubber
+   Modern Dark-Slate & Airport Flight Telemetry Aesthetics
+   ========================================================================== */
+
+:root {
+  --bg-app: #0b0f19;
+  --bg-surface: #111827;
+  --bg-card: #1f2937;
+  --bg-card-hover: #263345;
+  --bg-track: #151e2e;
+  
+  --border-subtle: #2d3748;
+  --border-focus: #3b82f6;
+  --border-highlight: #4b5563;
+  
+  --text-main: #f9fafb;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  
+  --flight-blue: #2563eb;
+  --flight-blue-light: #60a5fa;
+  --flight-blue-soft: rgba(37, 99, 235, 0.2);
+  
+  --layover-amber: #d97706;
+  --layover-amber-light: #fbbf24;
+  --layover-amber-soft: rgba(217, 119, 6, 0.2);
+  
+  --ground-green: #059669;
+  --ground-green-light: #34d399;
+  --ground-green-soft: rgba(5, 150, 105, 0.2);
+  
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+  
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.6);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   TOP BRANDING HEADER
+   ========================================================================== */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(17, 24, 39, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.25), rgba(5, 150, 105, 0.25));
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.2);
+}
+
+.brand-titles h1 {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+  line-height: 1.2;
+}
+
+.brand-titles p {
+  font-size: 12.5px;
+  color: var(--flight-blue-light);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--bg-card-hover);
+  color: #fff;
+  border-color: var(--border-highlight);
+}
+
+.btn-primary {
+  background: var(--flight-blue);
+  color: #fff;
+  border-color: var(--flight-blue-light);
+}
+
+.btn-primary:hover {
+  background: #1d4ed8;
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.4);
+}
+
+.btn-toggle-view {
+  background: rgba(37, 99, 235, 0.15);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: var(--flight-blue-light);
+}
+
+.btn-toggle-view:hover {
+  background: rgba(37, 99, 235, 0.25);
+  color: #fff;
+}
+
+/* ==========================================================================
+   THREE-TIER CLOCKS & DUAL-TRACK SCRUBBER
+   ========================================================================== */
+.scrubber-zone {
+  background: #0e1422;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 16px 20px 14px 20px;
+}
+
+.scrubber-zone-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Top Three Time Readouts */
+.three-clocks-cluster {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .three-clocks-cluster {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+.clock-panel {
+  display: flex;
+  flex-direction: column;
+  background: rgba(17, 24, 39, 0.6);
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  position: relative;
+}
+
+.clock-panel.origin { border-left: 3px solid #38bdf8; }
+.clock-panel.current { 
+  border-left: 3px solid var(--layover-amber-light);
+  background: rgba(31, 41, 55, 0.7);
+  box-shadow: 0 0 15px rgba(217, 119, 6, 0.15);
+}
+.clock-panel.destination { border-left: 3px solid var(--ground-green-light); text-align: right; }
+
+.clock-panel-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.clock-panel-time {
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.clock-panel-location {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dual-Track Scrubber Section */
+.scrubber-controls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.snap-live-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(17, 24, 39, 0.8);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.snap-live-btn.active {
+  background: var(--ground-green-soft);
+  color: var(--ground-green-light);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.pulsing-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--ground-green-light);
+  box-shadow: 0 0 8px var(--ground-green-light);
+  animation: pulse-dot 1.8s infinite ease-in-out;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.8); }
+}
+
+.live-countdown-banner {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--layover-amber-light);
+  background: var(--layover-amber-soft);
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+/* Track Layers */
+.dual-track-wrapper {
+  position: relative;
+  width: 100%;
+  margin-top: 14px;
+  background: var(--bg-track);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: none;
+  cursor: ew-resize;
+  overflow: visible;
+}
+
+.dual-track-wrapper.dimmed {
+  opacity: 0.65;
+}
+
+/* Track 1: Stage Breakdown */
+.track-stage-breakdown {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.track-segment {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.track-segment.flight {
+  background: linear-gradient(90deg, #1e40af, #2563eb);
+}
+
+.track-segment.layover {
+  background: linear-gradient(90deg, #b45309, #d97706);
+  color: #fef3c7;
+}
+
+.track-segment.ground {
+  background: linear-gradient(90deg, #047857, #059669);
+}
+
+/* Track 2: Cumulative Journey Elapsed Duration */
+.track-cumulative {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.cumulative-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  border-radius: var(--radius-full);
+  transition: width 0.05s linear;
+}
+
+/* Vertical Scrubber Needle with Horizontal Airplane */
+.scrubber-needle {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 2px;
+  background: #f43f5e;
+  box-shadow: 0 0 12px #f43f5e;
+  z-index: 20;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.scrubber-needle-plane {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f43f5e;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+/* Scrubber Elapsed / Remaining Counters */
+.needle-counter-label {
+  position: absolute;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(15, 23, 42, 0.95);
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  top: -26px;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.counter-elapsed {
+  right: 18px;
+  color: #38bdf8;
+}
+
+.counter-remaining {
+  left: 18px;
+  color: #34d399;
+}
+
+/* Observer Browser Local Clock (Below Scrubber) */
+.viewer-clock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.matches-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(52, 211, 153, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+
+/* ==========================================================================
+   MAIN CONTENT AREA: DUAL VIEW (ITINERARY vs MAP)
+   ========================================================================== */
+.main-viewport {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px;
+  width: 100%;
+  flex: 1;
+}
+
+/* VIEW 1: ITINERARY CARDS (AUTO-SCROLLING VERTICAL FEED) */
+#itinerary-view-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.stage-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+}
+
+.stage-card.active-stage {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4), var(--shadow-md);
+  background: linear-gradient(180deg, #1f2937, #243042);
+}
+
+.stage-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stage-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.status-badge {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+.badge-scheduled { background: rgba(100, 116, 139, 0.2); color: #94a3b8; }
+.badge-boarding { background: rgba(245, 158, 11, 0.25); color: #fbbf24; }
+.badge-in-air { background: rgba(37, 99, 235, 0.3); color: #60a5fa; box-shadow: 0 0 10px rgba(37, 99, 235, 0.3); }
+.badge-landed { background: rgba(5, 150, 105, 0.25); color: #34d399; }
+
+/* Flight Progress Block */
+.flight-geometry-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+}
+
+.hub-node {
+  display: flex;
+  flex-direction: column;
+  min-width: 110px;
+}
+
+.hub-node.destination {
+  text-align: right;
+}
+
+.hub-iata {
+  font-size: 32px;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1;
+}
+
+.hub-city {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.hub-name {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+/* Flight Middle Track */
+.flight-track-central {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding: 0 12px;
+}
+
+.duration-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  margin-bottom: 10px;
+}
+
+.mini-progress-line {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: #374151;
+  border-radius: var(--radius-full);
+}
+
+.mini-progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--flight-blue-light);
+  border-radius: var(--radius-full);
+}
+
+.mini-plane-pin {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1e3a8a;
+  border: 2px solid #60a5fa;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.6);
+  z-index: 5;
+}
+
+.flight-live-durations {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+/* Card Footer Times */
+.card-schedule-footer {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 14px;
+  font-size: 12.5px;
+}
+
+.time-slot {
+  display: flex;
+  flex-direction: column;
+}
+
+.time-slot.destination { text-align: right; }
+
+.slot-label { font-size: 10.5px; text-transform: uppercase; color: var(--text-dim); font-weight: 700; }
+.slot-clock { font-size: 16px; font-weight: 800; color: #fff; }
+.slot-date { font-size: 12px; color: var(--text-muted); }
+
+/* Layover Card */
+.layover-stage-card {
+  background: rgba(31, 41, 55, 0.45);
+  border: 1px dashed rgba(217, 119, 6, 0.4);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.layover-stage-card.active-stage {
+  border-color: var(--layover-amber-light);
+  background: rgba(217, 119, 6, 0.12);
+  box-shadow: 0 0 12px rgba(217, 119, 6, 0.2);
+}
+
+.layover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--layover-amber-light);
+}
+
+.layover-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  position: relative;
+}
+
+.layover-progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+  border-radius: var(--radius-full);
+}
+
+/* VIEW 2: 2D WORLD MAP (D3 SVG) */
+#map-view-container {
+  width: 100%;
+  height: 560px;
+  background: #080d1a;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
+  display: none;
+}
+
+#world-map-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.map-land {
+  fill: #1e293b;
+  stroke: #334155;
+  stroke-width: 0.8px;
+}
+
+.map-graticule {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 0.5px;
+}
+
+.map-flight-arc {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 2px;
+  stroke-dasharray: 4, 3;
+}
+
+.map-train-path {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 2.5px;
+}
+
+.map-hub-circle {
+  fill: #0b0f19;
+  stroke: #60a5fa;
+  stroke-width: 2px;
+}
+
+.map-hub-label {
+  fill: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* ==========================================================================
+   WIZARD MODAL (STEP-BY-STEP GUIDED CREATION)
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(6px);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.wizard-dialog {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-highlight);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 640px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  animation: pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.96); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.wizard-header {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wizard-header h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.wizard-close-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.wizard-close-btn:hover { color: #fff; }
+
+.wizard-body {
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.step-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.step-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--flight-blue);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  position: relative;
+}
+
+.form-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.form-input, .form-select {
+  width: 100%;
+  padding: 9px 12px;
+  background: #0b0f19;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.form-input:focus, .form-select:focus {
+  border-color: var(--flight-blue-light);
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Autocomplete Suggestion Dropdown */
+.autocomplete-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: #1e293b;
+  border: 1px solid var(--border-highlight);
+  border-radius: var(--radius-sm);
+  max-height: 200px;
+  overflow-y: auto;
+  display: none;
+  margin-top: 4px;
+  box-shadow: var(--shadow-lg);
+}
+
+.autocomplete-row {
+  padding: 8px 12px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.autocomplete-row:hover, .autocomplete-row.active {
+  background: var(--flight-blue);
+  color: #fff;
+}
+
+.iata-tag {
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Live Flight Preview Card in Wizard */
+.wizard-preview-card {
+  background: rgba(37, 99, 235, 0.1);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--flight-blue-light);
+  font-weight: 600;
+}
+
+.wizard-footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(11, 15, 25, 0.5);
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: #1e293b;
+  border: 1px solid #38bdf8;
+  color: #fff;
+  padding: 9px 18px;
+  border-radius: var(--radius-full);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  z-index: 1000;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
