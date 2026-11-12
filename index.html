@@ -247,7 +247,9 @@
     const data = window.CARTOJAM_DATA || { jams: [], archived: [] };
     const grid = document.getElementById('jam-grid');
 
-    data.jams.forEach(jam => {
+    const reversedJams = [...data.jams].reverse();
+
+    reversedJams.forEach(jam => {
       const card = document.createElement('div');
       card.className = 'card';
       card.innerHTML = `
@@ -275,7 +277,7 @@
     });
 
     // Render parallel waterfall chart for latest jam
-    const jam = data.jams[0];
+    const jam = reversedJams[0];
     if (jam && jam.ai_log) {
       const chart = document.getElementById('waterfall-chart');
       const lanes = ["Human (Voice Spec & Test)", "Gemini Argon (Architect)", "AI Studio Build (3.8 Flash)"];
