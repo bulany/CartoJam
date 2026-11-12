@@ -101,6 +101,41 @@ window.CARTOJAM_DATA = {
           { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "00:25", end: "00:31", dur: "5m 12s", color: "#10b981", detail: "Final voice wrap-up: Session telemetry collation, jams.js registration & deploy prep" }
         ]
       }
+    },
+    {
+      id: "2026_11_12_rendezvous_planner",
+      date: "2026-11-12",
+      title: "Rendezvous Travel Planner",
+      subtitle: "Spatial-temporal journey scrubber, conversational multi-leg wizard, live timezone clocks & 2D D3 world map tracker",
+      path: "./2026_11_12_rendezvous_planner/index.html",
+      thumb: "./2026_11_12_rendezvous_planner/thumb.jpg",
+      gif: "./2026_11_12_rendezvous_planner/preview.gif",
+      tags: ["Cartography", "Timezone Scrubber", "D3 / SVG", "Offline-First", "No-Build", "Google Flights UX", "Great Circle"],
+      stats: {
+        human_min: 108.9,
+        ai_min: 35.8,
+        tokens: "29.4k+ (Flash Max & 3.8 Flash) + 3x Passes (AI Studio App Builder)"
+      },
+      ai_log: {
+        dayStart: "2026-11-12T10:41:00+01:00",
+        dayEnd: "2026-11-13T00:05:00+01:00",
+        events: [
+          { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "10:41", end: "10:57", dur: "15m 43s", color: "#10b981", detail: "Initial voice briefing: CartoJam rendezvous concept, two-party sync, Sydney/Lyon journey specs" },
+          { lane: "Gemini 3.8 Flash", actor: "Gemini 3.8 Flash", start: "10:57", end: "10:59", dur: "105s", color: "#8b5cf6", detail: "Turn 1: Initial architecture outline, state structures & coordinate interpolation methods" },
+          { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "11:03", end: "11:27", dur: "23m 24s", color: "#10b981", detail: "Voice session: Refined constraints, 3-panel split (Three.js globe + dual MapLibre), offline-safe no-build guidelines" },
+          { lane: "Gemini Flash Max", actor: "Gemini Flash Max", start: "11:27", end: "11:30", dur: "21.2s (9,346 tok)", color: "#8b5cf6", detail: "Prompt Turn: Generated CartoJam Max Mode prompt (Tri-panel 3D/2D sync, zero-build rules, hash export)" },
+          { lane: "AI Studio Build", actor: "App Builder (Pass 1)", start: "11:32", end: "11:40", dur: "8m 18s", color: "#f59e0b", detail: "Pass 1: Core scaffold generation (3-panel Three.js/MapLibre split, timeline scrubber, baseline data.js)" },
+          { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "17:02", end: "17:06", dur: "3m 30s", color: "#10b981", detail: "Voice review: Verification of Pass 1 build output & initial test observations" },
+          { lane: "Gemini 3.8 Flash", actor: "Gemini 3.8 Flash", start: "17:12", end: "17:12", dur: "17.9s", color: "#3b82f6", detail: "Interim turn: Diagnostic review & UI layout positioning audit" },
+          { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "17:13", end: "17:30", dur: "16m 17s", color: "#10b981", detail: "Voice review & refactor prep: Testing card layouts, scrubber interaction & airport code lookups" },
+          { lane: "Gemini 3.8 Flash", actor: "Gemini 3.8 Flash", start: "17:30", end: "17:30", dur: "19.4s (8,000 tok)", color: "#3b82f6", detail: "Prompt Turn: Pass 2 adjustments for timezone display and scrubber bar alignment" },
+          { lane: "AI Studio Build", actor: "App Builder (Pass 2)", start: "17:35", end: "17:46", dur: "11m 32s", color: "#f59e0b", detail: "Pass 2: Refactoring cards, timezone badges, snap-to-live logic & scrubbing behavior" },
+          { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "22:49", end: "23:34", dur: "44m 34s", color: "#10b981", detail: "Major voice pivot: Drop rendezvous/Bob complexity, pivot to single traveler wizard, Google Flight cards, D3 map toggle, French 24h clocks" },
+          { lane: "Gemini Flash Max", actor: "Gemini Flash Max", start: "23:34", end: "23:35", dur: "28.2s (10,676 tok)", color: "#8b5cf6", detail: "Prompt Turn: Master Refactor Prompt (Single-traveler Travel Planner, sequential step wizard, dual-track scrubber, D3 SVG map)" },
+          { lane: "AI Studio Build", actor: "App Builder (Pass 3)", start: "23:38", end: "23:52", dur: "14m 12s", color: "#f59e0b", detail: "Pass 3: Full single-traveler overhaul, auto-advancing wizard, dual-view toggle, auto-scroll itinerary cards & D3 world map" },
+          { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "00:00", end: "00:05", dur: "5m 19s", color: "#10b981", detail: "Voice wrap-up: Final session timing reconciliation, stats collation & jams.js registration" }
+        ]
+      }
     }
   ],
   archived: [
