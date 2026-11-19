@@ -37,14 +37,14 @@
             text-align: center;
         }
 
-        /* Subtle Top Hint for Continent Twist / Roll */
+        /* Subtle Top Hint for Turntable Drag vs. Free/Twist Drag */
         #controls-hint {
             position: absolute;
             top: 16px;
             left: 50%;
             transform: translateX(-50%);
             color: #88ccff;
-            opacity: 0.55;
+            opacity: 0.58;
             font-size: 11px;
             letter-spacing: 1.2px;
             pointer-events: none;
@@ -54,6 +54,7 @@
             background: rgba(0, 0, 0, 0.45);
             padding: 5px 12px;
             border: 1px solid rgba(136, 204, 255, 0.25);
+            white-space: nowrap;
         }
 
         /* --- CONTROLS HUD --- */
@@ -131,23 +132,23 @@
 
     <div id="crt-overlay"></div>
     <div id="loading">INITIALIZING VECTOR GLOBE...<br><span style="font-size:0.75em; opacity:0.65">TESSELLATING SPHERICAL TOPOLOGY</span></div>
-    <div id="controls-hint">LEFT-DRAG: MOVE GLOBE &nbsp;|&nbsp; RIGHT-DRAG / SHIFT-DRAG / ↺ ↻: TWIST CONTINENT</div>
+    <div id="controls-hint">DRAG: N-S LOCKED ROTATE &nbsp;|&nbsp; SHIFT / CMD / RIGHT-DRAG / ↺ ↻: FREE TWIST</div>
 
     <div class="hud-bar">
         <!-- Left Group: Camera, Orientation & Dual/Mirror Globe Controls -->
         <div class="hud-group">
             <button id="btn-zoom" class="hud-btn">ZOOM: STD</button>
             <button id="btn-north" class="hud-btn" title="Straighten active globe(s) so North-South axis is vertical">UPRIGHT NORTH</button>
-            <button id="btn-invert" class="hud-btn">MIRROR GLOBE: OFF</button>
-            <button id="btn-ctrl" class="hud-btn" disabled>MOVE: BLUE (BASE)</button>
+            <button id="btn-invert" class="hud-btn">MIRROR GLOBE: ON</button>
+            <button id="btn-ctrl" class="hud-btn">MOVE: ORANGE (MIRROR)</button>
             <button id="btn-twist-ccw" class="hud-btn compact-btn" title="Twist active continent counter-clockwise around screen center">↺</button>
             <button id="btn-twist-cw" class="hud-btn compact-btn" title="Twist active continent clockwise around screen center">↻</button>
-            <button id="btn-snap" class="hud-btn" disabled title="Snap Mirror Globe back into aligned N-S lock with Base Globe">SYNC MIRROR</button>
+            <button id="btn-snap" class="hud-btn" title="Snap Mirror Globe back into aligned N-S lock with Base Globe">SYNC MIRROR</button>
         </div>
 
         <!-- Right Group: Display & Aesthetics -->
         <div class="hud-group">
-            <button id="btn-view" class="hud-btn">VIEW: 2. DEPTH-FOG</button>
+            <button id="btn-view" class="hud-btn">VIEW: 1. LAND-MASK</button>
             <button id="btn-theme" class="hud-btn">THEME: ARCHIVE</button>
             <button id="btn-restart" class="hud-btn">INIT REVEAL</button>
         </div>
@@ -163,7 +164,7 @@
         // --- CONFIGURATION ---
         const GLOBE_RADIUS = 20;
 
-        // ARCHIVE is now index 0 (default)
+        // ARCHIVE is default (index 0)
         const themes = [
             {
                 name: "ARCHIVE", 
@@ -194,18 +195,18 @@
         ];
         let currentThemeIndex = 0;
 
-        // 4 Clean View Modes:
-        // 1. HOLO: Full transparent wireframe
-        // 2. DEPTH-FOG: The 0.09 intensity ("Dim-Far") you preferred
-        // 3. LAND-MASK: Continents have solid opaque dark backs (curved to sphere), oceans are see-through (0.09)
-        // 4. SOLID: Full dark interior sphere occluding everything on the far side
+        // Reordered 4 View Modes:
+        // 1. LAND-MASK (Default): Continents have solid opaque dark backs (curved to sphere), oceans are see-through (0.09)
+        // 2. DEPTH-FOG: 0.09 far-side attenuation
+        // 3. SOLID: Full dark interior sphere occluding everything on the far side
+        // 4. HOLO: Full transparent wireframe
         const viewModes = [
-            { label: "1. HOLO",      backsideAlpha: 1.0,  landOcclusion: false, coreOcclusion: false },
+            { label: "1. LAND-MASK", backsideAlpha: 0.09, landOcclusion: true,  coreOcclusion: false },
             { label: "2. DEPTH-FOG", backsideAlpha: 0.09, landOcclusion: false, coreOcclusion: false },
-            { label: "3. LAND-MASK", backsideAlpha: 0.09, landOcclusion: true,  coreOcclusion: false },
-            { label: "4. SOLID",     backsideAlpha: 0.0,  landOcclusion: false, coreOcclusion: true  }
+            { label: "3. SOLID",     backsideAlpha: 0.0,  landOcclusion: false, coreOcclusion: true  },
+            { label: "4. HOLO",      backsideAlpha: 1.0,  landOcclusion: false, coreOcclusion: false }
         ];
-        let currentViewIndex = 1; // Default to 2. DEPTH-FOG (0.09)
+        let currentViewIndex = 0; // Default to 1. LAND-MASK
 
         const zoomLevels = [70, 42, 105];
         const zoomLabels = ["STD", "NEAR", "FAR"];
@@ -244,7 +245,6 @@
         // --- SCENE HIERARCHY ---
         const primaryPivot = new THREE.Group();
         const invertedPivot = new THREE.Group();
-        invertedPivot.visible = false;
         scene.add(primaryPivot);
         scene.add(invertedPivot);
 
@@ -253,7 +253,7 @@
         primaryPivot.rotation.set(0, INITIAL_YAW, 0);
         invertedPivot.rotation.copy(primaryPivot.rotation);
 
-        // Interior dark core sphere for Mode 4 (SOLID)
+        // Interior dark core sphere for Mode 3 (SOLID)
         const coreGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 0.992, 64, 64);
         const coreMat = new THREE.MeshBasicMaterial({
             color: themes[0].bg,
@@ -269,12 +269,20 @@
         let primaryLandMesh = null;
         let invertedLandMesh = null;
 
-        let revealProgress = 0.0;
-        let isOpening = true;
+        // --- SEQUENTIAL & DIRECTIONAL REVEAL ANIMATION STATE ---
+        // Primary scans Top -> Bottom (uRevealDir = +1.0)
+        // Mirror scans Bottom -> Top (uRevealDir = -1.0) on appear, and reverses Top -> Bottom on hide!
+        let primaryReveal = 0.0;
+        let primaryRevealTarget = 1.25;
 
-        let isMirrorVisible = false;
+        let mirrorReveal = 0.0;
+        let mirrorRevealTarget = 1.25;
+        let isSequentialBoot = true; // Wait for primary to finish before scanning mirror up
+
+        // Mirror Globe is now ON by default!
+        let isMirrorVisible = true;
         // 'PRIMARY' | 'MIRROR' | 'BOTH'
-        let activeControlTarget = 'PRIMARY';
+        let activeControlTarget = 'MIRROR';
 
         // Math helper: Lat/Lon to 3D sphere vector
         function latLonToVector3(lat, lon, radius, latSign = 1) {
@@ -287,16 +295,19 @@
             return new THREE.Vector3(x, y, z);
         }
 
-        function createCoastlineMaterial(hexColor) {
+        // revealDir: +1.0 = Top-to-Bottom (North -> South), -1.0 = Bottom-to-Top (South -> North)
+        function createCoastlineMaterial(hexColor, revealDir = 1.0) {
             return new THREE.ShaderMaterial({
                 uniforms: {
                     color: { value: new THREE.Color(hexColor) },
                     uReveal: { value: 0.0 },
+                    uRevealDir: { value: revealDir },
                     uGlobeRadius: { value: GLOBE_RADIUS },
                     uBacksideAlpha: { value: viewModes[currentViewIndex].backsideAlpha }
                 },
                 vertexShader: `
                     uniform float uReveal;
+                    uniform float uRevealDir;
                     uniform float uGlobeRadius;
                     varying float vVisible;
                     varying float vFacing;
@@ -305,7 +316,8 @@
                         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
                         gl_Position = projectionMatrix * mvPosition;
 
-                        float pct = (uGlobeRadius - position.y) / (2.0 * uGlobeRadius);
+                        // uRevealDir > 0: Top-to-Bottom; uRevealDir < 0: Bottom-to-Top
+                        float pct = (uGlobeRadius - uRevealDir * position.y) / (2.0 * uGlobeRadius);
                         vVisible = smoothstep(uReveal, uReveal - 0.12, pct);
 
                         vec3 viewNormal = normalize(normalMatrix * normalize(position));
@@ -336,22 +348,24 @@
             });
         }
 
-        // Material for Mode 3 (LAND-MASK): Opaque continent backs that respect the scanline reveal
-        function createLandMaskMaterial(bgHexColor) {
+        // Material for Mode 1 (LAND-MASK): Opaque continent backs that respect the directional scanline reveal
+        function createLandMaskMaterial(bgHexColor, revealDir = 1.0) {
             return new THREE.ShaderMaterial({
                 uniforms: {
                     color: { value: new THREE.Color(bgHexColor) },
                     uReveal: { value: 0.0 },
+                    uRevealDir: { value: revealDir },
                     uGlobeRadius: { value: GLOBE_RADIUS }
                 },
                 vertexShader: `
                     uniform float uReveal;
+                    uniform float uRevealDir;
                     uniform float uGlobeRadius;
                     varying float vVisible;
 
                     void main() {
                         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                        float pct = (uGlobeRadius - position.y) / (2.0 * uGlobeRadius);
+                        float pct = (uGlobeRadius - uRevealDir * position.y) / (2.0 * uGlobeRadius);
                         vVisible = smoothstep(uReveal, uReveal - 0.12, pct);
                     }
                 `,
@@ -392,7 +406,7 @@
         }
 
         // Recursively subdivide 3D triangles onto the sphere surface so large continents like Eurasia
-        // curve smoothly around the globe instead of cutting flat chords through the oceans!
+        // curve smoothly around the globe instead of cutting flat chords through the oceans
         function buildCurvedLandMaskGeometry(geoJson, radius, latSign = 1) {
             const positions = [];
             const MAX_CHORD_SQ = Math.pow(radius * 0.16, 2); // ~9 degrees max triangle edge
@@ -452,7 +466,6 @@
                         const lon1 = flatCoords[i1], lat1 = flatCoords[i1 + 1];
                         const lon2 = flatCoords[i2], lat2 = flatCoords[i2 + 1];
 
-                        // Skip dateline-wrapping artifact triangles if any exist
                         if (Math.abs(lon0 - lon1) > 180 || Math.abs(lon1 - lon2) > 180 || Math.abs(lon2 - lon0) > 180) {
                             continue;
                         }
@@ -481,6 +494,7 @@
                 buildGlobes(data);
                 applyTheme(currentThemeIndex);
                 applyViewMode(currentViewIndex);
+                triggerInitialSequentialReveal();
                 document.getElementById('loading').style.display = 'none';
             })
             .catch(err => {
@@ -489,33 +503,84 @@
             });
 
         function buildGlobes(geoJson) {
-            // 1. Primary Globe (Normal Earth, latSign = +1)
+            // 1. Primary Globe (Normal Earth, latSign = +1, revealDir = +1 Top-to-Bottom)
             const primaryGeo = buildCoastlineGeometry(geoJson, GLOBE_RADIUS, 1);
-            const primaryMat = createCoastlineMaterial(themes[0].primaryColor);
+            const primaryMat = createCoastlineMaterial(themes[0].primaryColor, 1.0);
             primaryLinesMesh = new THREE.LineSegments(primaryGeo, primaryMat);
             primaryPivot.add(primaryLinesMesh);
 
             const primaryMaskGeo = buildCurvedLandMaskGeometry(geoJson, GLOBE_RADIUS * 0.994, 1);
-            const primaryMaskMat = createLandMaskMaterial(themes[0].bg);
+            const primaryMaskMat = createLandMaskMaterial(themes[0].bg, 1.0);
             primaryLandMesh = new THREE.Mesh(primaryMaskGeo, primaryMaskMat);
-            primaryLandMesh.visible = false;
             primaryPivot.add(primaryLandMesh);
 
-            // 2. Inverted / Mirror Globe (North-South Flipped: lat -> -lat, latSign = -1)
+            // 2. Inverted / Mirror Globe (North-South Flipped: latSign = -1, revealDir = -1 Bottom-to-Top)
             const invertedGeo = buildCoastlineGeometry(geoJson, GLOBE_RADIUS * 1.003, -1);
-            const invertedMat = createCoastlineMaterial(themes[0].mirrorColor);
+            const invertedMat = createCoastlineMaterial(themes[0].mirrorColor, -1.0);
             invertedLinesMesh = new THREE.LineSegments(invertedGeo, invertedMat);
             invertedPivot.add(invertedLinesMesh);
 
             const invertedMaskGeo = buildCurvedLandMaskGeometry(geoJson, GLOBE_RADIUS * 0.997, -1);
-            const invertedMaskMat = createLandMaskMaterial(themes[0].bg);
+            const invertedMaskMat = createLandMaskMaterial(themes[0].bg, -1.0);
             invertedLandMesh = new THREE.Mesh(invertedMaskGeo, invertedMaskMat);
-            invertedLandMesh.visible = false;
             invertedPivot.add(invertedLandMesh);
         }
 
-        // --- HELPER: APPLY ROTATION QUATERNION TO ACTIVE GLOBE(S) ---
-        function rotateActiveTargets(deltaQuat) {
+        // Starts the sequential reveal: Blue (Top->Bottom), then Orange (Bottom->Top) if Mirror is ON
+        function triggerInitialSequentialReveal() {
+            primaryReveal = 0.0;
+            primaryRevealTarget = 1.25;
+
+            if (isMirrorVisible) {
+                mirrorReveal = 0.0;
+                mirrorRevealTarget = 1.25;
+                isSequentialBoot = true;
+                invertedPivot.visible = true;
+            } else {
+                mirrorReveal = 0.0;
+                mirrorRevealTarget = 0.0;
+                isSequentialBoot = false;
+                invertedPivot.visible = false;
+            }
+            syncRevealUniforms();
+        }
+
+        function syncRevealUniforms() {
+            if (primaryLinesMesh) primaryLinesMesh.material.uniforms.uReveal.value = primaryReveal;
+            if (primaryLandMesh) primaryLandMesh.material.uniforms.uReveal.value = primaryReveal;
+            if (invertedLinesMesh) invertedLinesMesh.material.uniforms.uReveal.value = mirrorReveal;
+            if (invertedLandMesh) invertedLandMesh.material.uniforms.uReveal.value = mirrorReveal;
+        }
+
+        // --- TURNTABLE (N-S LOCKED) vs. FREE/TWIST ROTATION SYSTEM ---
+        // In normal drag (no modifier key), we rotate around the globe's own North-South axis (yaw)
+        // and tilt toward/away from the camera (pitch), preventing any accidental roll/twist!
+        function applyTurntableDeltaToPivot(pivot, dx, dy) {
+            const rotSpeed = 0.0055;
+
+            // 1. Spin around the globe's own local North-South Pole axis (0, 1, 0)
+            // Because this is post-multiplied in local space, even if you tilt the globe
+            // to look directly at Antarctica, horizontal drag still spins cleanly around the pole!
+            const qLocalYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * rotSpeed);
+            pivot.quaternion.multiply(qLocalYaw);
+
+            // 2. Tilt North-South toward/away from the camera (around camera's horizontal Right axis)
+            const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+            const qWorldPitch = new THREE.Quaternion().setFromAxisAngle(camRight, dy * rotSpeed);
+            pivot.quaternion.premultiply(qWorldPitch);
+        }
+
+        function rotateActiveTargetsTurntable(dx, dy) {
+            if (activeControlTarget === 'PRIMARY' || activeControlTarget === 'BOTH') {
+                applyTurntableDeltaToPivot(primaryPivot, dx, dy);
+            }
+            if (isMirrorVisible && (activeControlTarget === 'MIRROR' || activeControlTarget === 'BOTH')) {
+                applyTurntableDeltaToPivot(invertedPivot, dx, dy);
+            }
+        }
+
+        // Freeform / Twist quaternion rotation (for Shift/Cmd/Right-Drag or ↺ ↻ buttons)
+        function rotateActiveTargetsFreeQuat(deltaQuat) {
             if (activeControlTarget === 'PRIMARY' || activeControlTarget === 'BOTH') {
                 primaryPivot.quaternion.premultiply(deltaQuat);
             }
@@ -524,40 +589,39 @@
             }
         }
 
-        // Twist active continent around the camera's line-of-sight axis (fixes Tasmania pointing East!)
+        // Twist active continent around the camera's line-of-sight axis
         function twistActiveContinent(angleRad) {
             const camForward = new THREE.Vector3();
             camera.getWorldDirection(camForward).normalize();
             const qRoll = new THREE.Quaternion().setFromAxisAngle(camForward, angleRad);
-            rotateActiveTargets(qRoll);
+            rotateActiveTargetsFreeQuat(qRoll);
         }
 
         // Straighten a pivot so its North-South pole axis stands upright vertically again,
-        // while preserving whichever longitude is currently facing the camera!
+        // while preserving whichever longitude is currently facing the camera
         function straightenPivotNorth(pivot) {
             const camDir = camera.position.clone().normalize();
-            // Horizontal direction pointing toward camera
             const flatCamDir = new THREE.Vector3(camDir.x, 0, camDir.z).normalize();
-            // Find which point on the globe's equator is currently facing the camera
             const invQ = pivot.quaternion.clone().invert();
             const localFacing = flatCamDir.clone().applyQuaternion(invQ);
-            // Project onto local XZ equatorial plane
             const currentLonAngle = Math.atan2(localFacing.x, localFacing.z);
             const targetLonAngle = Math.atan2(flatCamDir.x, flatCamDir.z);
 
             pivot.rotation.set(0, targetLonAngle - currentLonAngle, 0);
         }
 
-        // --- TRACKBALL DRAG + CONTINENT TWIST (RIGHT-DRAG or SHIFT/ALT-DRAG) ---
+        // --- POINTER DRAG CONTROLS ---
+        // Normal Left-Drag: N-S Pole-Locked Turntable Rotation (never twists!)
+        // Shift / Cmd / Alt / Right-Drag: Free Continent Twist around screen center
         let isDragging = false;
-        let dragMode = 'TRANSLATE'; // 'TRANSLATE' | 'TWIST'
+        let dragMode = 'TURNTABLE'; // 'TURNTABLE' | 'TWIST'
         let prevPointer = { x: 0, y: 0 };
 
         renderer.domElement.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.button !== 2) return;
             isDragging = true;
-            // Right-Click OR Shift/Alt + Left-Click twists the continent in place around screen center
-            dragMode = (e.button === 2 || e.shiftKey || e.altKey) ? 'TWIST' : 'TRANSLATE';
+            const isModifier = e.button === 2 || e.shiftKey || e.metaKey || e.altKey || e.ctrlKey;
+            dragMode = isModifier ? 'TWIST' : 'TURNTABLE';
             prevPointer.x = e.clientX;
             prevPointer.y = e.clientY;
             renderer.domElement.setPointerCapture(e.pointerId);
@@ -571,8 +635,10 @@
             prevPointer.x = e.clientX;
             prevPointer.y = e.clientY;
 
-            if (dragMode === 'TWIST' || e.shiftKey || e.altKey) {
-                // Spin around screen center (steering wheel style or horizontal drag)
+            const isModifierNow = dragMode === 'TWIST' || e.shiftKey || e.metaKey || e.altKey || e.ctrlKey;
+
+            if (isModifierNow) {
+                // Spin continent around screen center (steering-wheel style or horizontal twist)
                 const cx = window.innerWidth * 0.5;
                 const cy = window.innerHeight * 0.5;
                 const rx = e.clientX - cx;
@@ -590,15 +656,8 @@
                 }
                 twistActiveContinent(angleDelta);
             } else {
-                const rotSpeed = 0.0055;
-                const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
-                const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
-
-                const qYaw = new THREE.Quaternion().setFromAxisAngle(camUp, dx * rotSpeed);
-                const qPitch = new THREE.Quaternion().setFromAxisAngle(camRight, dy * rotSpeed);
-                const deltaQuat = new THREE.Quaternion().multiplyQuaternions(qYaw, qPitch);
-
-                rotateActiveTargets(deltaQuat);
+                // Default N-S Pole-Locked Turntable rotation (zero twist even when moving mouse in circles!)
+                rotateActiveTargetsTurntable(dx, dy);
             }
         });
 
@@ -626,7 +685,7 @@
         const btnTheme = document.getElementById('btn-theme');
         const btnRestart = document.getElementById('btn-restart');
 
-        // 1. UPRIGHT NORTH (Always enabled! Rights the active globe(s) so North-South is vertical)
+        // 1. UPRIGHT NORTH (Rights the active globe(s) so North-South is vertical)
         btnNorth.addEventListener('click', () => {
             if (!isMirrorVisible || activeControlTarget === 'PRIMARY' || activeControlTarget === 'BOTH') {
                 straightenPivotNorth(primaryPivot);
@@ -640,17 +699,20 @@
         btnTwistCCW.addEventListener('click', () => twistActiveContinent(Math.PI / 12));
         btnTwistCW.addEventListener('click', () => twistActiveContinent(-Math.PI / 12));
 
-        // 3. Toggle Mirror / Inverted Globe
+        // 3. Toggle Mirror / Inverted Globe with Directional Bottom-Up / Top-Down Reveal!
         btnInvert.addEventListener('click', () => {
             isMirrorVisible = !isMirrorVisible;
-            invertedPivot.visible = isMirrorVisible;
+            isSequentialBoot = false; // Manual toggle animates mirror immediately
 
             if (isMirrorVisible) {
+                invertedPivot.visible = true;
+                mirrorRevealTarget = 1.25; // Scans Bottom -> Top
                 btnInvert.innerText = "MIRROR GLOBE: ON";
                 btnCtrl.disabled = false;
                 btnSnap.disabled = false;
                 setControlTarget('MIRROR');
             } else {
+                mirrorRevealTarget = 0.0; // Reverses Top -> Bottom and hides when 0
                 btnInvert.innerText = "MIRROR GLOBE: OFF";
                 setControlTarget('PRIMARY');
                 btnCtrl.disabled = true;
@@ -695,16 +757,15 @@
             }
         }
 
-        // 5. SYNC MIRROR (Snaps Mirror Globe to Base Globe's current orientation so Australia sits directly above Australia)
+        // 5. SYNC MIRROR (Snaps Mirror Globe to Base Globe's current orientation)
         btnSnap.addEventListener('click', () => {
             if (!isMirrorVisible) return;
             invertedPivot.quaternion.copy(primaryPivot.quaternion);
         });
 
-        // 6. Reveal Animation Trigger
+        // 6. INIT REVEAL Trigger (Replays the sequential Top->Bottom Base, then Bottom->Top Mirror scan)
         btnRestart.addEventListener('click', () => {
-            revealProgress = 0.0;
-            isOpening = true;
+            triggerInitialSequentialReveal();
         });
 
         // 7. Zoom Preset Trigger
@@ -778,13 +839,33 @@
         function animate() {
             requestAnimationFrame(animate);
 
-            if (isOpening) {
-                revealProgress += 0.014;
-                if (primaryLinesMesh) primaryLinesMesh.material.uniforms.uReveal.value = revealProgress;
-                if (invertedLinesMesh) invertedLinesMesh.material.uniforms.uReveal.value = revealProgress;
-                if (primaryLandMesh) primaryLandMesh.material.uniforms.uReveal.value = revealProgress;
-                if (invertedLandMesh) invertedLandMesh.material.uniforms.uReveal.value = revealProgress;
-                if (revealProgress >= 1.25) isOpening = false;
+            const REVEAL_SPEED = 0.018;
+
+            // 1. Animate Primary (Base) Globe Top -> Bottom
+            if (primaryReveal < primaryRevealTarget) {
+                primaryReveal = Math.min(primaryRevealTarget, primaryReveal + REVEAL_SPEED);
+                if (primaryLinesMesh) primaryLinesMesh.material.uniforms.uReveal.value = primaryReveal;
+                if (primaryLandMesh) primaryLandMesh.material.uniforms.uReveal.value = primaryReveal;
+            }
+
+            // 2. Animate Mirror Globe (waits until Primary reaches ~95% on initial sequential boot)
+            const canAnimateMirror = !isSequentialBoot || (primaryReveal >= 1.08);
+            if (canAnimateMirror) {
+                if (mirrorReveal < mirrorRevealTarget) {
+                    mirrorReveal = Math.min(mirrorRevealTarget, mirrorReveal + REVEAL_SPEED);
+                    if (invertedLinesMesh) invertedLinesMesh.material.uniforms.uReveal.value = mirrorReveal;
+                    if (invertedLandMesh) invertedLandMesh.material.uniforms.uReveal.value = mirrorReveal;
+                    if (mirrorReveal >= mirrorRevealTarget) {
+                        isSequentialBoot = false;
+                    }
+                } else if (mirrorReveal > mirrorRevealTarget) {
+                    mirrorReveal = Math.max(mirrorRevealTarget, mirrorReveal - REVEAL_SPEED);
+                    if (invertedLinesMesh) invertedLinesMesh.material.uniforms.uReveal.value = mirrorReveal;
+                    if (invertedLandMesh) invertedLandMesh.material.uniforms.uReveal.value = mirrorReveal;
+                    if (mirrorReveal <= 0.001 && !isMirrorVisible) {
+                        invertedPivot.visible = false;
+                    }
+                }
             }
 
             composer.render();
