@@ -3,24 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Oscilloscope Earth</title>
+    <title>Oscilloscope Earth // Inverted World</title>
     <style>
         body { 
             margin: 0; 
             overflow: hidden; 
             background-color: #000; 
             font-family: 'Courier New', Courier, monospace;
+            user-select: none;
         }
 
-        /* The CRT Monitor Overlay Effect */
+        /* CRT Monitor Overlay Effect */
         #crt-overlay {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none;
             z-index: 10;
             background: 
-                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
-                radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.6) 100%);
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%),
+                radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.65) 100%);
             background-size: 100% 4px, 100% 100%;
         }
 
@@ -30,69 +31,55 @@
             transform: translate(-50%, -50%);
             color: #00ffaa;
             text-shadow: 0 0 10px #00ffaa;
-            font-size: 1.2rem;
-            z-index: 5;
+            font-size: 1.1rem;
+            letter-spacing: 2px;
+            z-index: 25;
             text-align: center;
         }
 
-        /* --- CONTROLS --- */
-        .hud-btn {
+        /* --- CONTROLS HUD --- */
+        .hud-bar {
             position: absolute;
+            bottom: 24px;
+            left: 24px;
+            right: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
             z-index: 20;
-            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-group {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        .hud-btn {
+            background: rgba(0, 0, 0, 0.65);
             border: 1px solid currentColor;
-            color: #00ffaa; /* Default color, updated by JS */
-            padding: 10px 15px;
+            color: #00ffaa;
+            padding: 9px 14px;
             font-family: 'Courier New', Courier, monospace;
             font-weight: bold;
-            font-size: 14px;
+            font-size: 13px;
             cursor: pointer;
             text-transform: uppercase;
             letter-spacing: 1px;
-            backdrop-filter: blur(2px);
-            transition: all 0.2s;
+            backdrop-filter: blur(4px);
+            transition: background 0.15s, box-shadow 0.15s;
             outline: none;
         }
 
         .hud-btn:hover {
-            background: rgba(0, 255, 170, 0.1); /* JS will override color but this is fallback */
-            box-shadow: 0 0 10px currentColor;
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 8px currentColor;
         }
 
         .hud-btn:active {
-            transform: translateY(2px);
+            transform: translateY(1px);
         }
-
-        /* Positioning */
-        #btn-zoom {
-            bottom: 30px;
-            left: 30px;
-        }
-
-        #btn-theme {
-            bottom: 30px;
-            right: 170px; /* Positioned to the left of Restart */
-        }
-
-        #btn-restart {
-            bottom: 30px;
-            right: 30px;
-        }
-
-        /* Optional: Data readout styling */
-        #data-readout {
-            position: absolute;
-            top: 30px;
-            left: 30px;
-            color: currentColor; /* Inherits from body */
-            font-size: 12px;
-            opacity: 0.7;
-            pointer-events: none;
-            z-index: 5;
-            border-left: 2px solid currentColor;
-            padding-left: 10px;
-        }
-
     </style>
 
     <!-- Import Map -->
@@ -108,19 +95,18 @@
 <body>
 
     <div id="crt-overlay"></div>
-    
-    <div id="loading">INITIALIZING UPLINK...<br><span style="font-size:0.8em; opacity:0.7">ESTABLISHING CONNECTION</span></div>
+    <div id="loading">INITIALIZING VECTOR GLOBE...<br><span style="font-size:0.75em; opacity:0.65">SYNCHRONIZING TOPOLOGY</span></div>
 
-    <!-- UI Elements -->
-    <div id="data-readout" style="display:none;">
-        SYS: ONLINE<br>
-        TGT: GLOBAL<br>
-        LAT: <span id="lat-val">00.00</span>
+    <div class="hud-bar">
+        <div class="hud-group">
+            <button id="btn-zoom" class="hud-btn">ZOOM: STD</button>
+        </div>
+        <div class="hud-group">
+            <button id="btn-view" class="hud-btn">VIEW: 2. DEPTH-FOG</button>
+            <button id="btn-theme" class="hud-btn">THEME: TAC-OPS</button>
+            <button id="btn-restart" class="hud-btn">INIT REVEAL</button>
+        </div>
     </div>
-
-    <button id="btn-zoom" class="hud-btn">ZOOM: STD</button>
-    <button id="btn-theme" class="hud-btn">THEME: TAC-OPS</button>
-    <button id="btn-restart" class="hud-btn">INIT REVEAL</button>
 
     <script type="module">
         import * as THREE from 'three';
@@ -128,94 +114,84 @@
         import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
         import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
         import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-        import { GlitchPass } from 'three/addons/postprocessing/GlitchPass.js';
 
         // --- CONFIGURATION ---
         const GLOBE_RADIUS = 20;
-        
-        // Themes
+
         const themes = [
             {
                 name: "TAC-OPS", 
-                color: 0x00ffaa, // Classic Green
+                color: 0x00ffaa,
                 bg: 0x000000,
-                bloomStrength: 1.2,
+                bloomStrength: 1.1,
                 uiColor: '#00ffaa'
             },
             {
                 name: "ARCHIVE", 
-                color: 0x88ccff, // Washed Blue
-                bg: 0x05101a,
-                bloomStrength: 2.8, // Heavy bloom for fuzziness
+                color: 0x88ccff,
+                bg: 0x040e17,
+                bloomStrength: 2.2,
                 uiColor: '#88ccff'
             }
         ];
         let currentThemeIndex = 0;
 
-        // Zoom Settings
-        const zoomLevels = [70, 40, 110]; // Std, Close, Far
+        // View Modes: [Land Opacity, Ocean Opacity, Label]
+        const viewModes = [
+            { label: "1. HOLO", land: 0.0, ocean: 0.0, depthTest: false },
+            { label: "2. DEPTH-FOG", land: 0.5, ocean: 0.5, depthTest: true },
+            { label: "3. OPAQUE-LAND", land: 1.0, ocean: 0.5, depthTest: true },
+            { label: "4. SOLID", land: 1.0, ocean: 1.0, depthTest: true }
+        ];
+        let currentViewIndex = 1; // Default to depth-fog for readable near/far
+
+        // Preset Zoom steps (scrollwheel also works)
+        const zoomLevels = [70, 42, 110];
         const zoomLabels = ["STD", "NEAR", "FAR"];
         let currentZoomIndex = 0;
-        let targetCamZ = 70;
 
-        // --- SCENE SETUP ---
+        // --- THREE SETUP ---
         const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x000000, 0.02);
+        scene.background = new THREE.Color(themes[0].bg);
 
         const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 70;
-        camera.position.y = 20;
+        camera.position.set(0, 18, 70);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: false });
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         document.body.appendChild(renderer.domElement);
 
+        // Strict rock-solid controls (no inertia drift, no autorotate)
         const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.05;
-        controls.autoRotate = true;
-        controls.autoRotateSpeed = 1.0;
+        controls.enableDamping = false;
+        controls.autoRotate = false;
+        controls.minDistance = 24;
+        controls.maxDistance = 180;
+        controls.target.set(0, 0, 0);
 
         // --- POST-PROCESSING ---
         const composer = new EffectComposer(renderer);
-        
         const renderPass = new RenderPass(scene, camera);
         composer.addPass(renderPass);
 
-        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
-        bloomPass.threshold = 0;
-        bloomPass.radius = 0.5;
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight), 
+            themes[0].bloomStrength, 
+            0.4, 
+            0.85
+        );
         composer.addPass(bloomPass);
 
-        const glitchPass = new GlitchPass();
-        glitchPass.enabled = false; 
-        glitchPass.goWild = false;
-        composer.addPass(glitchPass);
+        // --- GLOBE MESHES ---
+        let globeLinesMesh = null;
+        let oceanSphereMesh = null;
+        let landMesh = null;
 
-        // --- GLOBAL REFERENCES ---
-        let globeMesh;
-        let coreMesh;
         let revealProgress = 0.0;
         let isOpening = true;
 
-        // --- DATA LOADING ---
-        fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_coastline.geojson')
-            .then(res => res.json())
-            .then(data => {
-                createHologramGlobe(data);
-                applyTheme(0); // Init Theme
-                document.getElementById('loading').style.display = 'none';
-                document.getElementById('data-readout').style.display = 'block';
-                document.body.style.color = themes[0].uiColor; // Init Text Color
-            })
-            .catch(err => {
-                document.getElementById('loading').innerText = "DATA CORRUPTION.";
-                console.error(err);
-            });
-
-        // --- GEOMETRY & SHADER ---
-
+        // Math helper
         function latLonToVector3(lat, lon, radius) {
             const phi = (90 - lat) * (Math.PI / 180);
             const theta = (lon + 180) * (Math.PI / 180);
@@ -225,27 +201,96 @@
             return new THREE.Vector3(x, y, z);
         }
 
-        function createHologramGlobe(geoJson) {
-            const points = [];
-            geoJson.features.forEach(feature => {
-                const type = feature.geometry.type;
-                let coordsList = type === 'LineString' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+        // Polygon tessellation for continent land fill
+        function createLandGeometry(features) {
+            const indices = [];
+            const vertices = [];
 
-                coordsList.forEach(line => {
-                    for (let i = 0; i < line.length - 1; i++) {
-                        const p1 = line[i];
-                        const p2 = line[i+1];
-                        const v1 = latLonToVector3(p1[1], p1[0], GLOBE_RADIUS);
-                        const v2 = latLonToVector3(p2[1], p2[0], GLOBE_RADIUS);
-                        points.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+            features.forEach(feat => {
+                const geom = feat.geometry;
+                const polys = geom.type === 'Polygon' ? [geom.coordinates] : 
+                             geom.type === 'MultiPolygon' ? geom.coordinates : [];
+
+                polys.forEach(rings => {
+                    const outerRing = rings[0];
+                    if (!outerRing || outerRing.length < 3) return;
+
+                    const projectedRing = outerRing.map(p => ({
+                        lon: p[0],
+                        lat: p[1]
+                    }));
+
+                    // Simple fan triangulation from centroid for 110m low-poly continents
+                    let cLat = 0, cLon = 0;
+                    projectedRing.forEach(p => { cLat += p.lat; cLon += p.lon; });
+                    cLat /= projectedRing.length;
+                    cLon /= projectedRing.length;
+
+                    const centerVec = latLonToVector3(cLat, cLon, GLOBE_RADIUS * 0.995);
+                    const centerIdx = vertices.length / 3;
+                    vertices.push(centerVec.x, centerVec.y, centerVec.z);
+
+                    const ringStartIdx = vertices.length / 3;
+                    projectedRing.forEach(p => {
+                        const v = latLonToVector3(p.lat, p.lon, GLOBE_RADIUS * 0.995);
+                        vertices.push(v.x, v.y, v.z);
+                    });
+
+                    for (let i = 0; i < projectedRing.length - 1; i++) {
+                        indices.push(centerIdx, ringStartIdx + i, ringStartIdx + i + 1);
                     }
                 });
             });
 
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+            const bg = new THREE.BufferGeometry();
+            bg.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            bg.setIndex(indices);
+            bg.computeVertexNormals();
+            return bg;
+        }
 
-            const material = new THREE.ShaderMaterial({
+        // --- FETCH TOPOLOGY ---
+        fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson')
+            .then(res => {
+                if (!res.ok) throw new Error("Fallback required");
+                return res.json();
+            })
+            .catch(() => {
+                // Secondary mirror fallback if GitHub raw throttles
+                return fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json');
+            })
+            .then(data => {
+                buildGlobe(data);
+                applyTheme(currentThemeIndex);
+                applyViewMode(currentViewIndex);
+                document.getElementById('loading').style.display = 'none';
+            })
+            .catch(err => {
+                document.getElementById('loading').innerText = "DATA ACQUISITION ERROR.";
+                console.error(err);
+            });
+
+        function buildGlobe(geoJson) {
+            // 1. Coastlines (LineSegments)
+            const linePoints = [];
+            geoJson.features.forEach(feature => {
+                const geom = feature.geometry;
+                const coordsList = geom.type === 'Polygon' ? geom.coordinates :
+                                   geom.type === 'MultiPolygon' ? geom.coordinates.flat(1) : [];
+
+                coordsList.forEach(ring => {
+                    for (let i = 0; i < ring.length - 1; i++) {
+                        const v1 = latLonToVector3(ring[i][1], ring[i][0], GLOBE_RADIUS);
+                        const v2 = latLonToVector3(ring[i+1][1], ring[i+1][0], GLOBE_RADIUS);
+                        linePoints.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+                    }
+                });
+            });
+
+            const lineGeo = new THREE.BufferGeometry();
+            lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePoints, 3));
+
+            const lineMat = new THREE.ShaderMaterial({
                 uniforms: {
                     color: { value: new THREE.Color(themes[0].color) },
                     uReveal: { value: 0.0 },
@@ -260,16 +305,8 @@
                         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
                         gl_Position = projectionMatrix * mvPosition;
 
-                        // TOP TO BOTTOM REVEAL LOGIC
-                        // Y = +Radius (Top) -> Y = -Radius (Bottom)
-                        // We map this range to 0.0 -> 1.0
-                        
                         float pct = (uGlobeRadius - position.y) / (2.0 * uGlobeRadius);
-                        
-                        // uReveal goes 0->1. 
-                        // If pct < uReveal, show vertex.
-                        // Smoothstep creates the trailing fade edge.
-                        vVisible = smoothstep(uReveal, uReveal - 0.15, pct);
+                        vVisible = smoothstep(uReveal, uReveal - 0.12, pct);
                     }
                 `,
                 fragmentShader: `
@@ -282,127 +319,116 @@
                     }
                 `,
                 transparent: true,
-                depthTest: false,
+                depthTest: true,
+                depthWrite: false,
                 blending: THREE.AdditiveBlending
             });
 
-            globeMesh = new THREE.LineSegments(geometry, material);
-            scene.add(globeMesh);
+            globeLinesMesh = new THREE.LineSegments(lineGeo, lineMat);
+            scene.add(globeLinesMesh);
 
-            // Core sphere
-            const coreGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 0.98, 32, 32);
-            const coreMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-            coreMesh = new THREE.Mesh(coreGeo, coreMat);
-            scene.add(coreMesh);
+            // 2. Continents land mesh
+            const landGeo = createLandGeometry(geoJson.features);
+            const landMat = new THREE.MeshBasicMaterial({
+                color: 0x000000,
+                transparent: true,
+                opacity: 0.5,
+                depthWrite: true,
+                depthTest: true,
+                side: THREE.DoubleSide
+            });
+            landMesh = new THREE.Mesh(landGeo, landMat);
+            scene.add(landMesh);
+
+            // 3. Ocean / Interior Core
+            const oceanGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 0.985, 48, 48);
+            const oceanMat = new THREE.MeshBasicMaterial({
+                color: themes[0].bg,
+                transparent: true,
+                opacity: 0.5,
+                depthWrite: true,
+                depthTest: true
+            });
+            oceanSphereMesh = new THREE.Mesh(oceanGeo, oceanMat);
+            scene.add(oceanSphereMesh);
         }
 
         // --- BUTTON HANDLERS ---
 
-        // 1. RESTART (And force top-down)
+        // 1. Reveal Animation Trigger
         document.getElementById('btn-restart').addEventListener('click', () => {
             revealProgress = 0.0;
             isOpening = true;
         });
 
-        // 2. ZOOM TOGGLE
+        // 2. Zoom Preset Trigger
         document.getElementById('btn-zoom').addEventListener('click', () => {
             currentZoomIndex = (currentZoomIndex + 1) % zoomLevels.length;
-            targetCamZ = zoomLevels[currentZoomIndex];
+            const dist = zoomLevels[currentZoomIndex];
+            const dir = camera.position.clone().normalize();
+            camera.position.copy(dir.multiplyScalar(dist));
             document.getElementById('btn-zoom').innerText = "ZOOM: " + zoomLabels[currentZoomIndex];
         });
 
-        // 3. THEME TOGGLE
+        // 3. Theme Toggle
         document.getElementById('btn-theme').addEventListener('click', () => {
             currentThemeIndex = (currentThemeIndex + 1) % themes.length;
             applyTheme(currentThemeIndex);
         });
 
+        // 4. View Mode (Opacity Presets)
+        document.getElementById('btn-view').addEventListener('click', () => {
+            currentViewIndex = (currentViewIndex + 1) % viewModes.length;
+            applyViewMode(currentViewIndex);
+        });
+
+        function applyViewMode(idx) {
+            const mode = viewModes[idx];
+            document.getElementById('btn-view').innerText = "VIEW: " + mode.label;
+
+            if (!landMesh || !oceanSphereMesh || !globeLinesMesh) return;
+
+            // Mode 1 (Hologram pure): depth test disabled so rear coastlines shine through cleanly
+            globeLinesMesh.material.depthTest = mode.depthTest;
+            globeLinesMesh.material.needsUpdate = true;
+
+            landMesh.visible = mode.land > 0.0;
+            landMesh.material.opacity = mode.land;
+            landMesh.material.needsUpdate = true;
+
+            oceanSphereMesh.visible = mode.ocean > 0.0;
+            oceanSphereMesh.material.opacity = mode.ocean;
+            oceanSphereMesh.material.needsUpdate = true;
+        }
+
         function applyTheme(idx) {
             const t = themes[idx];
-            
-            // UI
             document.getElementById('btn-theme').innerText = "THEME: " + t.name;
-            document.body.style.color = t.uiColor;
-            document.getElementById('loading').style.color = t.uiColor;
-            document.getElementById('loading').style.textShadow = `0 0 10px ${t.uiColor}`;
-            
-            // Buttons color override
             document.querySelectorAll('.hud-btn').forEach(btn => {
                 btn.style.color = t.uiColor;
-                // We change the box shadow via JS or rely on currentColor CSS
             });
 
-            // Scene
             scene.background = new THREE.Color(t.bg);
-            scene.fog.color.setHex(t.bg);
-            if(coreMesh) coreMesh.material.color.setHex(t.bg);
-            if(globeMesh) globeMesh.material.uniforms.color.value.setHex(t.color);
+            if (oceanSphereMesh) oceanSphereMesh.material.color.setHex(t.bg);
+            if (landMesh) landMesh.material.color.setHex(t.bg);
+            if (globeLinesMesh) globeLinesMesh.material.uniforms.color.value.setHex(t.color);
             bloomPass.strength = t.bloomStrength;
         }
 
-        // --- GLITCH LOGIC (Forced Wild) ---
-        let glitchTimer = 0;
-        let nextGlitchTime = 200; // Frames
-        let glitchDuration = 0;
-        let isGlitching = false;
-
-        function updateGlitch() {
-            glitchTimer++;
-
-            if (!isGlitching && glitchTimer > nextGlitchTime) {
-                // START GLITCH
-                isGlitching = true;
-                glitchPass.enabled = true;
-                // FORCE WILD: This ensures big tearing effects
-                glitchPass.goWild = true; 
-                
-                // Short duration for wild glitch (5-15 frames)
-                glitchDuration = Math.random() * 10 + 5; 
-                glitchTimer = 0;
-            } 
-            else if (isGlitching) {
-                if (glitchTimer > glitchDuration) {
-                    // STOP GLITCH
-                    isGlitching = false;
-                    glitchPass.enabled = false;
-                    glitchPass.goWild = false;
-                    
-                    glitchTimer = 0;
-                    // Random time until next glitch (100 - 400 frames)
-                    nextGlitchTime = Math.random() * 300 + 100;
-                }
-            }
-        }
-
         // --- ANIMATION LOOP ---
-
         function animate() {
             requestAnimationFrame(animate);
 
-            controls.update();
-            updateGlitch();
-
-            // Reveal Animation
-            if (globeMesh && isOpening) {
-                revealProgress += 0.008; // Speed
-                globeMesh.material.uniforms.uReveal.value = revealProgress;
-                if (revealProgress >= 1.2) isOpening = false;
-            }
-
-            // Smooth Zoom
-            if (Math.abs(camera.position.z - targetCamZ) > 0.1) {
-                camera.position.z += (targetCamZ - camera.position.z) * 0.05;
-            }
-
-            // Random Data Flavor
-            if(Math.random() > 0.9) {
-               document.getElementById('lat-val').innerText = (Math.random()*180-90).toFixed(2);
+            // Reveal Animation Progress
+            if (globeLinesMesh && isOpening) {
+                revealProgress += 0.012;
+                globeLinesMesh.material.uniforms.uReveal.value = revealProgress;
+                if (revealProgress >= 1.25) isOpening = false;
             }
 
             composer.render();
         }
 
-        // Resize
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
