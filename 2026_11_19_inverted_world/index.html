@@ -138,12 +138,12 @@
         <!-- Left Group: Camera, Orientation & Dual/Mirror Globe Controls -->
         <div class="hud-group">
             <button id="btn-zoom" class="hud-btn">ZOOM: STD</button>
-            <button id="btn-north" class="hud-btn" title="Straighten active globe(s) so North-South axis is vertical">UPRIGHT NORTH</button>
+            <button id="btn-north" class="hud-btn" title="Smoothly right active globe(s) so North-South axis is vertical">UPRIGHT NORTH</button>
             <button id="btn-invert" class="hud-btn">MIRROR GLOBE: ON</button>
-            <button id="btn-ctrl" class="hud-btn">MOVE: ORANGE (MIRROR)</button>
+            <button id="btn-ctrl" class="hud-btn">MOVE: BOTH LOCKED</button>
             <button id="btn-twist-ccw" class="hud-btn compact-btn" title="Twist active continent counter-clockwise around screen center">↺</button>
             <button id="btn-twist-cw" class="hud-btn compact-btn" title="Twist active continent clockwise around screen center">↻</button>
-            <button id="btn-snap" class="hud-btn" title="Snap Mirror Globe back into aligned N-S lock with Base Globe">SYNC MIRROR</button>
+            <button id="btn-snap" class="hud-btn" title="Smoothly tween Mirror Globe back into aligned N-S lock with Base Globe">SYNC MIRROR</button>
         </div>
 
         <!-- Right Group: Display & Aesthetics -->
@@ -195,7 +195,7 @@
         ];
         let currentThemeIndex = 0;
 
-        // Reordered 4 View Modes:
+        // 4 View Modes:
         // 1. LAND-MASK (Default): Continents have solid opaque dark backs (curved to sphere), oceans are see-through (0.09)
         // 2. DEPTH-FOG: 0.09 far-side attenuation
         // 3. SOLID: Full dark interior sphere occluding everything on the far side
@@ -206,7 +206,7 @@
             { label: "3. SOLID",     backsideAlpha: 0.0,  landOcclusion: false, coreOcclusion: true  },
             { label: "4. HOLO",      backsideAlpha: 1.0,  landOcclusion: false, coreOcclusion: false }
         ];
-        let currentViewIndex = 0; // Default to 1. LAND-MASK
+        let currentViewIndex = 0;
 
         const zoomLevels = [70, 42, 105];
         const zoomLabels = ["STD", "NEAR", "FAR"];
@@ -248,8 +248,16 @@
         scene.add(primaryPivot);
         scene.add(invertedPivot);
 
-        // Initial orientation: centered roughly on Europe/Africa/Australia longitude
-        const INITIAL_YAW = -0.35;
+        // Math helper: Yaw angle (radians) to center a given longitude (degrees) in front of the camera
+        // Under our latLonToVector3 mapping, local point at lon has local azimuth atan2(x, z) = -(lon + 90) deg.
+        // Rotating by Y = (lon + 90) deg brings that longitude directly to the +Z camera axis.
+        function yawForLongitude(lonDeg) {
+            return THREE.MathUtils.degToRad(lonDeg + 90);
+        }
+
+        // Initial orientation: centered over Australia / Timor / Indonesia (~132°E)
+        const INITIAL_LON = 132;
+        const INITIAL_YAW = yawForLongitude(INITIAL_LON);
         primaryPivot.rotation.set(0, INITIAL_YAW, 0);
         invertedPivot.rotation.copy(primaryPivot.rotation);
 
@@ -269,20 +277,55 @@
         let primaryLandMesh = null;
         let invertedLandMesh = null;
 
-        // --- SEQUENTIAL & DIRECTIONAL REVEAL ANIMATION STATE ---
-        // Primary scans Top -> Bottom (uRevealDir = +1.0)
-        // Mirror scans Bottom -> Top (uRevealDir = -1.0) on appear, and reverses Top -> Bottom on hide!
+        // --- STATE: MIRROR VISIBILITY, MOVE TARGET, REVEAL & CHOREOGRAPHED TOUR ---
+        let isMirrorVisible = true;
+        // Default move mode is BOTH LOCKED ('BOTH' | 'MIRROR' | 'PRIMARY')
+        let activeControlTarget = 'BOTH';
+
+        // Reveal values (0.0 -> 1.25)
         let primaryReveal = 0.0;
         let primaryRevealTarget = 1.25;
-
         let mirrorReveal = 0.0;
         let mirrorRevealTarget = 1.25;
-        let isSequentialBoot = true; // Wait for primary to finish before scanning mirror up
 
-        // Mirror Globe is now ON by default!
-        let isMirrorVisible = true;
-        // 'PRIMARY' | 'MIRROR' | 'BOTH'
-        let activeControlTarget = 'MIRROR';
+        // Choreographed 5-stage INIT REVEAL sequence:
+        // 'IDLE' | 'SCAN_PRIMARY' | 'SCAN_MIRROR' | 'SPIN_BOTH' | 'SPIN_PRIMARY' | 'SPIN_MIRROR'
+        let introStage = 'IDLE';
+        let introSpinProgress = 0.0;
+        const FULL_TURN = Math.PI * 2;
+        // Speed of 360-degree showcase rotation (~14 seconds per full 360 revolution, ~3.5s per continent pass)
+        const INTRO_SPIN_RAD_PER_SEC = FULL_TURN / 14.0;
+        const REVEAL_UNITS_PER_SEC = 1.10;
+
+        // --- SMOOTH QUATERNION TWEEN STATE (for UPRIGHT NORTH & SYNC MIRROR) ---
+        const activeTweens = new Map(); // Map<THREE.Group, { startQ, endQ, elapsed, duration }>
+        const TWEEN_DURATION_SEC = 0.65;
+
+        function startPivotTween(pivot, targetQuat, durationSec = TWEEN_DURATION_SEC) {
+            activeTweens.set(pivot, {
+                startQ: pivot.quaternion.clone(),
+                endQ: targetQuat.clone(),
+                elapsed: 0,
+                duration: durationSec
+            });
+        }
+
+        function cancelAllTweens() {
+            activeTweens.clear();
+        }
+
+        // Stop any automated intro spin/choreography immediately on user interaction,
+        // while allowing any unfinished scanline reveal to finish appearing cleanly
+        function interruptIntroSequence() {
+            if (introStage === 'IDLE') return;
+            primaryRevealTarget = 1.25;
+            if (isMirrorVisible) {
+                invertedPivot.visible = true;
+                mirrorRevealTarget = 1.25;
+            }
+            introStage = 'IDLE';
+            introSpinProgress = 0;
+        }
 
         // Math helper: Lat/Lon to 3D sphere vector
         function latLonToVector3(lat, lon, radius, latSign = 1) {
@@ -316,7 +359,6 @@
                         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
                         gl_Position = projectionMatrix * mvPosition;
 
-                        // uRevealDir > 0: Top-to-Bottom; uRevealDir < 0: Bottom-to-Top
                         float pct = (uGlobeRadius - uRevealDir * position.y) / (2.0 * uGlobeRadius);
                         vVisible = smoothstep(uReveal, uReveal - 0.12, pct);
 
@@ -409,7 +451,7 @@
         // curve smoothly around the globe instead of cutting flat chords through the oceans
         function buildCurvedLandMaskGeometry(geoJson, radius, latSign = 1) {
             const positions = [];
-            const MAX_CHORD_SQ = Math.pow(radius * 0.16, 2); // ~9 degrees max triangle edge
+            const MAX_CHORD_SQ = Math.pow(radius * 0.16, 2);
 
             function emitSphericalTriangle(vA, vB, vC, depth) {
                 const dAB = vA.distanceToSquared(vB);
@@ -494,7 +536,7 @@
                 buildGlobes(data);
                 applyTheme(currentThemeIndex);
                 applyViewMode(currentViewIndex);
-                triggerInitialSequentialReveal();
+                triggerChoreographedReveal();
                 document.getElementById('loading').style.display = 'none';
             })
             .catch(err => {
@@ -526,22 +568,32 @@
             invertedPivot.add(invertedLandMesh);
         }
 
-        // Starts the sequential reveal: Blue (Top->Bottom), then Orange (Bottom->Top) if Mirror is ON
-        function triggerInitialSequentialReveal() {
+        // Starts the full choreographed reveal & 3x360 showcase from the current globe position(s):
+        // 1. Blue Base Globe scans Top -> Bottom
+        // 2. Orange Mirror Globe scans Bottom -> Top (if Mirror Globe is ON)
+        // 3. Move mode = BOTH LOCKED: Full 360 spin (Australia -> India -> Africa -> Americas -> Pacific -> Australia)
+        // 4. Move mode = BLUE (BASE): Full 360 spin of Blue globe over stationary Mirror Australia
+        // 5. Move mode = ORANGE (MIRROR): Full 360 spin of Orange Mirror globe over stationary Blue Australia
+        // 6. Returns to Move mode = BOTH LOCKED and stops
+        function triggerChoreographedReveal() {
+            cancelAllTweens();
             primaryReveal = 0.0;
             primaryRevealTarget = 1.25;
 
             if (isMirrorVisible) {
                 mirrorReveal = 0.0;
                 mirrorRevealTarget = 1.25;
-                isSequentialBoot = true;
                 invertedPivot.visible = true;
+                setControlTarget('BOTH');
             } else {
                 mirrorReveal = 0.0;
                 mirrorRevealTarget = 0.0;
-                isSequentialBoot = false;
                 invertedPivot.visible = false;
+                setControlTarget('PRIMARY');
             }
+
+            introStage = 'SCAN_PRIMARY';
+            introSpinProgress = 0.0;
             syncRevealUniforms();
         }
 
@@ -553,16 +605,16 @@
         }
 
         // --- TURNTABLE (N-S LOCKED) vs. FREE/TWIST ROTATION SYSTEM ---
-        // In normal drag (no modifier key), we rotate around the globe's own North-South axis (yaw)
-        // and tilt toward/away from the camera (pitch), preventing any accidental roll/twist!
+        function applyLocalPolarSpin(pivot, deltaAngleRad) {
+            const qLocalYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), deltaAngleRad);
+            pivot.quaternion.multiply(qLocalYaw);
+        }
+
         function applyTurntableDeltaToPivot(pivot, dx, dy) {
             const rotSpeed = 0.0055;
 
             // 1. Spin around the globe's own local North-South Pole axis (0, 1, 0)
-            // Because this is post-multiplied in local space, even if you tilt the globe
-            // to look directly at Antarctica, horizontal drag still spins cleanly around the pole!
-            const qLocalYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * rotSpeed);
-            pivot.quaternion.multiply(qLocalYaw);
+            applyLocalPolarSpin(pivot, dx * rotSpeed);
 
             // 2. Tilt North-South toward/away from the camera (around camera's horizontal Right axis)
             const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
@@ -597,9 +649,9 @@
             rotateActiveTargetsFreeQuat(qRoll);
         }
 
-        // Straighten a pivot so its North-South pole axis stands upright vertically again,
-        // while preserving whichever longitude is currently facing the camera
-        function straightenPivotNorth(pivot) {
+        // Compute the upright quaternion for a pivot so its North-South pole axis stands vertical
+        // while preserving whichever longitude is currently facing the camera, then smoothly tween to it!
+        function computeUprightNorthQuaternion(pivot) {
             const camDir = camera.position.clone().normalize();
             const flatCamDir = new THREE.Vector3(camDir.x, 0, camDir.z).normalize();
             const invQ = pivot.quaternion.clone().invert();
@@ -607,18 +659,20 @@
             const currentLonAngle = Math.atan2(localFacing.x, localFacing.z);
             const targetLonAngle = Math.atan2(flatCamDir.x, flatCamDir.z);
 
-            pivot.rotation.set(0, targetLonAngle - currentLonAngle, 0);
+            const targetEuler = new THREE.Euler(0, targetLonAngle - currentLonAngle, 0, 'XYZ');
+            return new THREE.Quaternion().setFromEuler(targetEuler);
         }
 
         // --- POINTER DRAG CONTROLS ---
-        // Normal Left-Drag: N-S Pole-Locked Turntable Rotation (never twists!)
-        // Shift / Cmd / Alt / Right-Drag: Free Continent Twist around screen center
         let isDragging = false;
         let dragMode = 'TURNTABLE'; // 'TURNTABLE' | 'TWIST'
         let prevPointer = { x: 0, y: 0 };
 
         renderer.domElement.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.button !== 2) return;
+            interruptIntroSequence();
+            cancelAllTweens();
+
             isDragging = true;
             const isModifier = e.button === 2 || e.shiftKey || e.metaKey || e.altKey || e.ctrlKey;
             dragMode = isModifier ? 'TWIST' : 'TURNTABLE';
@@ -638,7 +692,6 @@
             const isModifierNow = dragMode === 'TWIST' || e.shiftKey || e.metaKey || e.altKey || e.ctrlKey;
 
             if (isModifierNow) {
-                // Spin continent around screen center (steering-wheel style or horizontal twist)
                 const cx = window.innerWidth * 0.5;
                 const cy = window.innerHeight * 0.5;
                 const rx = e.clientX - cx;
@@ -656,7 +709,6 @@
                 }
                 twistActiveContinent(angleDelta);
             } else {
-                // Default N-S Pole-Locked Turntable rotation (zero twist even when moving mouse in circles!)
                 rotateActiveTargetsTurntable(dx, dy);
             }
         });
@@ -685,24 +737,33 @@
         const btnTheme = document.getElementById('btn-theme');
         const btnRestart = document.getElementById('btn-restart');
 
-        // 1. UPRIGHT NORTH (Rights the active globe(s) so North-South is vertical)
+        // 1. UPRIGHT NORTH (Smoothly tweens active globe(s) so North-South is vertical)
         btnNorth.addEventListener('click', () => {
+            interruptIntroSequence();
             if (!isMirrorVisible || activeControlTarget === 'PRIMARY' || activeControlTarget === 'BOTH') {
-                straightenPivotNorth(primaryPivot);
+                startPivotTween(primaryPivot, computeUprightNorthQuaternion(primaryPivot));
             }
             if (isMirrorVisible && (activeControlTarget === 'MIRROR' || activeControlTarget === 'BOTH')) {
-                straightenPivotNorth(invertedPivot);
+                startPivotTween(invertedPivot, computeUprightNorthQuaternion(invertedPivot));
             }
         });
 
         // 2. Twist Continent Buttons (↺ and ↻) - 15 degree increments
-        btnTwistCCW.addEventListener('click', () => twistActiveContinent(Math.PI / 12));
-        btnTwistCW.addEventListener('click', () => twistActiveContinent(-Math.PI / 12));
+        btnTwistCCW.addEventListener('click', () => {
+            interruptIntroSequence();
+            cancelAllTweens();
+            twistActiveContinent(Math.PI / 12);
+        });
+        btnTwistCW.addEventListener('click', () => {
+            interruptIntroSequence();
+            cancelAllTweens();
+            twistActiveContinent(-Math.PI / 12);
+        });
 
-        // 3. Toggle Mirror / Inverted Globe with Directional Bottom-Up / Top-Down Reveal!
+        // 3. Toggle Mirror / Inverted Globe (When turned ON, defaults to MOVE: BOTH LOCKED!)
         btnInvert.addEventListener('click', () => {
+            interruptIntroSequence();
             isMirrorVisible = !isMirrorVisible;
-            isSequentialBoot = false; // Manual toggle animates mirror immediately
 
             if (isMirrorVisible) {
                 invertedPivot.visible = true;
@@ -710,7 +771,7 @@
                 btnInvert.innerText = "MIRROR GLOBE: ON";
                 btnCtrl.disabled = false;
                 btnSnap.disabled = false;
-                setControlTarget('MIRROR');
+                setControlTarget('BOTH'); // Default to BOTH LOCKED when turning Mirror ON
             } else {
                 mirrorRevealTarget = 0.0; // Reverses Top -> Bottom and hides when 0
                 btnInvert.innerText = "MIRROR GLOBE: OFF";
@@ -721,15 +782,16 @@
             updateControlColors();
         });
 
-        // 4. Cycle Which Globe You Move (MIRROR -> BASE -> BOTH LOCKED)
+        // 4. Cycle Which Globe You Move: BOTH LOCKED -> MIRROR (ORANGE) -> BASE (BLUE) -> BOTH LOCKED
         btnCtrl.addEventListener('click', () => {
+            interruptIntroSequence();
             if (!isMirrorVisible) return;
-            if (activeControlTarget === 'MIRROR') {
-                setControlTarget('PRIMARY');
-            } else if (activeControlTarget === 'PRIMARY') {
-                setControlTarget('BOTH');
-            } else {
+            if (activeControlTarget === 'BOTH') {
                 setControlTarget('MIRROR');
+            } else if (activeControlTarget === 'MIRROR') {
+                setControlTarget('PRIMARY');
+            } else {
+                setControlTarget('BOTH');
             }
         });
 
@@ -745,27 +807,38 @@
             btnInvert.style.color = isMirrorVisible ? t.mirrorCss : t.uiColor;
 
             // Active move target button label and theme-accurate color
-            if (activeControlTarget === 'MIRROR') {
+            // Also color UPRIGHT NORTH and Twist buttons (↺ ↻) to show which globe(s) they will affect!
+            let activeModeCss = t.primaryCss;
+            if (activeControlTarget === 'BOTH') {
+                btnCtrl.innerText = "MOVE: BOTH LOCKED";
+                activeModeCss = t.bothCss;
+            } else if (activeControlTarget === 'MIRROR') {
                 btnCtrl.innerText = `MOVE: ${t.mirrorLabel} (MIRROR)`;
-                btnCtrl.style.color = t.mirrorCss;
+                activeModeCss = t.mirrorCss;
             } else if (activeControlTarget === 'PRIMARY') {
                 btnCtrl.innerText = `MOVE: ${t.primaryLabel} (BASE)`;
-                btnCtrl.style.color = t.primaryCss;
-            } else if (activeControlTarget === 'BOTH') {
-                btnCtrl.innerText = "MOVE: BOTH LOCKED";
-                btnCtrl.style.color = t.bothCss;
+                activeModeCss = t.primaryCss;
             }
+
+            btnCtrl.style.color = activeModeCss;
+            btnNorth.style.color = activeModeCss;
+            btnTwistCCW.style.color = activeModeCss;
+            btnTwistCW.style.color = activeModeCss;
         }
 
-        // 5. SYNC MIRROR (Snaps Mirror Globe to Base Globe's current orientation)
+        // 5. SYNC MIRROR (Smoothly tweens Mirror Globe to Base Globe's current orientation)
         btnSnap.addEventListener('click', () => {
             if (!isMirrorVisible) return;
-            invertedPivot.quaternion.copy(primaryPivot.quaternion);
+            interruptIntroSequence();
+            const targetQuat = activeTweens.has(primaryPivot)
+                ? activeTweens.get(primaryPivot).endQ
+                : primaryPivot.quaternion;
+            startPivotTween(invertedPivot, targetQuat);
         });
 
-        // 6. INIT REVEAL Trigger (Replays the sequential Top->Bottom Base, then Bottom->Top Mirror scan)
+        // 6. INIT REVEAL Trigger (Replays the full choreographed reveal + 3x360 spin tour from current position)
         btnRestart.addEventListener('click', () => {
-            triggerInitialSequentialReveal();
+            triggerChoreographedReveal();
         });
 
         // 7. Zoom Preset Trigger
@@ -836,32 +909,108 @@
         }
 
         // --- ANIMATION LOOP ---
-        function animate() {
+        let lastFrameTime = performance.now();
+
+        function animate(now = performance.now()) {
             requestAnimationFrame(animate);
 
-            const REVEAL_SPEED = 0.018;
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+            lastFrameTime = now;
 
-            // 1. Animate Primary (Base) Globe Top -> Bottom
-            if (primaryReveal < primaryRevealTarget) {
-                primaryReveal = Math.min(primaryRevealTarget, primaryReveal + REVEAL_SPEED);
-                if (primaryLinesMesh) primaryLinesMesh.material.uniforms.uReveal.value = primaryReveal;
-                if (primaryLandMesh) primaryLandMesh.material.uniforms.uReveal.value = primaryReveal;
+            // 1. Update smooth Quaternion Slerp Tweens (UPRIGHT NORTH / SYNC MIRROR)
+            if (activeTweens.size > 0) {
+                for (const [pivot, tween] of activeTweens.entries()) {
+                    tween.elapsed += dt;
+                    const t = Math.min(tween.elapsed / tween.duration, 1.0);
+                    // Cubic ease-out for smooth, tactile deceleration
+                    const eased = 1.0 - Math.pow(1.0 - t, 3);
+                    pivot.quaternion.slerpQuaternions(tween.startQ, tween.endQ, eased);
+                    if (t >= 1.0) {
+                        activeTweens.delete(pivot);
+                    }
+                }
             }
 
-            // 2. Animate Mirror Globe (waits until Primary reaches ~95% on initial sequential boot)
-            const canAnimateMirror = !isSequentialBoot || (primaryReveal >= 1.08);
-            if (canAnimateMirror) {
-                if (mirrorReveal < mirrorRevealTarget) {
-                    mirrorReveal = Math.min(mirrorRevealTarget, mirrorReveal + REVEAL_SPEED);
-                    if (invertedLinesMesh) invertedLinesMesh.material.uniforms.uReveal.value = mirrorReveal;
-                    if (invertedLandMesh) invertedLandMesh.material.uniforms.uReveal.value = mirrorReveal;
-                    if (mirrorReveal >= mirrorRevealTarget) {
-                        isSequentialBoot = false;
+            // 2. Update Scanline Reveal Animations & Choreographed Intro Sequence
+            const revealStep = REVEAL_UNITS_PER_SEC * dt;
+
+            if (introStage === 'SCAN_PRIMARY') {
+                primaryReveal = Math.min(primaryRevealTarget, primaryReveal + revealStep);
+                syncRevealUniforms();
+
+                if (primaryReveal >= 1.12) {
+                    if (isMirrorVisible) {
+                        introStage = 'SCAN_MIRROR';
+                    } else {
+                        introStage = 'SPIN_PRIMARY';
+                        introSpinProgress = 0.0;
+                        setControlTarget('PRIMARY');
                     }
+                }
+            } else if (introStage === 'SCAN_MIRROR') {
+                primaryReveal = Math.min(primaryRevealTarget, primaryReveal + revealStep);
+                mirrorReveal = Math.min(mirrorRevealTarget, mirrorReveal + revealStep);
+                syncRevealUniforms();
+
+                if (mirrorReveal >= 1.20) {
+                    introStage = 'SPIN_BOTH';
+                    introSpinProgress = 0.0;
+                    setControlTarget('BOTH');
+                }
+            } else if (introStage === 'SPIN_BOTH') {
+                // Keep topping off reveals to 1.25 if needed
+                primaryReveal = Math.min(primaryRevealTarget, primaryReveal + revealStep);
+                mirrorReveal = Math.min(mirrorRevealTarget, mirrorReveal + revealStep);
+                syncRevealUniforms();
+
+                // Positive local Y rotation moves view from Australia -> India -> Africa -> Americas -> Pacific -> Australia
+                const stepAngle = Math.min(INTRO_SPIN_RAD_PER_SEC * dt, FULL_TURN - introSpinProgress);
+                applyLocalPolarSpin(primaryPivot, stepAngle);
+                if (isMirrorVisible) applyLocalPolarSpin(invertedPivot, stepAngle);
+                introSpinProgress += stepAngle;
+
+                if (introSpinProgress >= FULL_TURN - 1e-5) {
+                    introStage = 'SPIN_PRIMARY';
+                    introSpinProgress = 0.0;
+                    setControlTarget('PRIMARY');
+                }
+            } else if (introStage === 'SPIN_PRIMARY') {
+                const stepAngle = Math.min(INTRO_SPIN_RAD_PER_SEC * dt, FULL_TURN - introSpinProgress);
+                applyLocalPolarSpin(primaryPivot, stepAngle);
+                introSpinProgress += stepAngle;
+
+                if (introSpinProgress >= FULL_TURN - 1e-5) {
+                    if (isMirrorVisible) {
+                        introStage = 'SPIN_MIRROR';
+                        introSpinProgress = 0.0;
+                        setControlTarget('MIRROR');
+                    } else {
+                        introStage = 'IDLE';
+                        introSpinProgress = 0.0;
+                    }
+                }
+            } else if (introStage === 'SPIN_MIRROR') {
+                const stepAngle = Math.min(INTRO_SPIN_RAD_PER_SEC * dt, FULL_TURN - introSpinProgress);
+                applyLocalPolarSpin(invertedPivot, stepAngle);
+                introSpinProgress += stepAngle;
+
+                if (introSpinProgress >= FULL_TURN - 1e-5) {
+                    introStage = 'IDLE';
+                    introSpinProgress = 0.0;
+                    setControlTarget('BOTH');
+                }
+            } else {
+                // IDLE stage: handle manual Mirror ON/OFF scanline transitions or interrupted boot completion
+                if (primaryReveal < primaryRevealTarget) {
+                    primaryReveal = Math.min(primaryRevealTarget, primaryReveal + revealStep);
+                    syncRevealUniforms();
+                }
+                if (mirrorReveal < mirrorRevealTarget) {
+                    mirrorReveal = Math.min(mirrorRevealTarget, mirrorReveal + revealStep);
+                    syncRevealUniforms();
                 } else if (mirrorReveal > mirrorRevealTarget) {
-                    mirrorReveal = Math.max(mirrorRevealTarget, mirrorReveal - REVEAL_SPEED);
-                    if (invertedLinesMesh) invertedLinesMesh.material.uniforms.uReveal.value = mirrorReveal;
-                    if (invertedLandMesh) invertedLandMesh.material.uniforms.uReveal.value = mirrorReveal;
+                    mirrorReveal = Math.max(mirrorRevealTarget, mirrorReveal - revealStep);
+                    syncRevealUniforms();
                     if (mirrorReveal <= 0.001 && !isMirrorVisible) {
                         invertedPivot.visible = false;
                     }

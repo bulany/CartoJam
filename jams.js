@@ -136,6 +136,134 @@ window.CARTOJAM_DATA = {
           { lane: "Human (Voice Spec & Test)", actor: "Bulany", start: "00:00", end: "00:05", dur: "5m 19s", color: "#10b981", detail: "Voice wrap-up: Final session timing reconciliation, stats collation & jams.js registration" }
         ]
       }
+    },
+    {
+      id: "2026_11_19_inverted_world",
+      date: "2026-11-19",
+      title: "Inverted World Oscilloscope Globe",
+      subtitle: "Dual latitude-mirrored globe comparison laboratory with spherical land masks, bloom scanline reveals, independent continent twisting & interactive overlays",
+      path: "./2026_11_19_inverted_world/index.html",
+      thumb: "./2026_11_19_inverted_world/thumb.jpg",
+      gif: "./2026_11_19_inverted_world/preview.gif",
+      tags: [
+        "Cartography",
+        "Three.js",
+        "WebGL / GLSL Shaders",
+        "Bloom / Oscilloscope",
+        "Earcut / Spherical Geometry",
+        "Interactive Globe",
+        "Comparative Geography"
+      ],
+      stats: {
+        human_min: 68.5,
+        ai_min: 6.2,
+        tokens: "106.3k tokens (Turns 1–5; Turn 1 Gemini 3.8 Flash, Turns 2–5 Gemini Argon)"
+      },
+      ai_log: {
+        dayStart: "2026-11-19T23:27:00+00:00",
+        dayEnd: "2026-11-20T01:33:00+00:00",
+        events: [
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "23:27",
+            end: "23:41",
+            dur: "11m 39s",
+            color: "#10b981",
+            detail: "Turn 1 Briefing: Strip CRT glitch/telemetry/auto-drift, establish baseline 4 view modes, viewport framing & input controls"
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "23:41",
+            end: "23:42",
+            dur: "40s (12,125 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 1: Initial codebase refactor, clean UI hierarchy, and base oscilloscope shaders"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "23:44",
+            end: "23:54",
+            dur: "9m 26s",
+            color: "#10b981",
+            detail: "Turn 2 Review: Flat polygon chord clipping fix request, dual latitude-inversion architecture (lat -> -lat), trackball MOVE modes & N-S snap lock"
+          },
+          {
+            lane: "Gemini Argon",
+            actor: "Gemini Argon",
+            start: "23:54",
+            end: "23:55",
+            dur: "52s (13,329 tok)",
+            color: "#3b82f6",
+            detail: "Turn 2: Normal-dot-view attenuation shader, dual-pivot trackball, MOVE toggle (Base/Mirror/Both), and snap lock"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "23:59",
+            end: "00:12",
+            dur: "12m 10s",
+            color: "#10b981",
+            detail: "Turn 3 Review: Land-mask request for opaque back-facing continents, earcut spherical tessellation, Archive theme default, and continent twist controls"
+          },
+          {
+            lane: "Gemini Argon",
+            actor: "Gemini Argon",
+            start: "00:12",
+            end: "00:13",
+            dur: "82s (19,864 tok)",
+            color: "#3b82f6",
+            detail: "Turn 3: Earcut + recursive subdivision spherical land-mask (r=0.994), Archive colorways, dynamic UI badges, twist buttons (↺/↻) & Upright North"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "00:17",
+            end: "00:30",
+            dur: "13m 26s",
+            color: "#10b981",
+            detail: "Turn 4 Review: Opposite-direction reveals (T->B Base, B->T Mirror), reorder view modes (Land-Mask #1), turntable pole-locking vs. Shift/Right-click twist drag"
+          },
+          {
+            lane: "Gemini Argon",
+            actor: "Gemini Argon",
+            start: "00:30",
+            end: "00:32",
+            dur: "87s (23,648 tok)",
+            color: "#3b82f6",
+            detail: "Turn 4: Bidirectional GLSL scan reveals, reordered modes, polar-locked turntable rotation with modifier-based continent twisting"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "00:53",
+            end: "01:15",
+            dur: "21m 41s",
+            color: "#10b981",
+            detail: "Turn 5 Review: MOVE: BOTH LOCKED default, color-matched action controls, smooth quaternion slerp tweening (0.65s), Timor/Australia centering & 5-stage choreographed reveal tour"
+          },
+          {
+            lane: "Gemini Argon",
+            actor: "Gemini Argon",
+            start: "01:15",
+            end: "01:17",
+            dur: "103.8s (27,344 tok)",
+            color: "#3b82f6",
+            detail: "Turn 5: Dynamic color state sync, cubic ease-out slerpQuaternions, Australia 132°E framing, 5-stage automated tour with instant user pointer takeover"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "01:29",
+            end: "01:33",
+            dur: "3m 21s",
+            color: "#10b981",
+            detail: "Wrap-up: Assets verification (thumb.jpg, preview.gif), session timing collation & jams.js tile registration"
+          }
+        ]
+      }
     }
   ],
   archived: [
