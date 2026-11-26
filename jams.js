@@ -264,6 +264,108 @@ window.CARTOJAM_DATA = {
           }
         ]
       }
+    },
+        {
+      id: "2026_11_26_lyon_tcl",
+      date: "2026-11-26",
+      title: "Lyon SYTRAL/TCL Transit Cartography",
+      subtitle: "Zero-dependency 2D Canvas stream ingest, Swiss modernist architectural palette, predictive route search, contextual line isolation & auto-splat animation across 9,778 transit stops",
+      path: "./2026_11_26_lyon_tcl/index.html",
+      thumb: "./2026_11_26_lyon_tcl/thumb.jpg",
+      gif: "./2026_11_26_lyon_tcl/preview.gif",
+      tags: [
+        "Cartography",
+        "HTML5 Canvas",
+        "Zero-Dependency",
+        "Stream Ingest",
+        "Public Transit / GTFS",
+        "Predictive Search",
+        "Network Topology",
+        "Data Visualization"
+      ],
+      stats: {
+        human_min: 44.9,
+        ai_min: 4.7,
+        tokens: "95.4k tokens (Turns 1–4; Gemini 3.8 Flash)"
+      },
+      ai_log: {
+        dayStart: "2026-11-26T18:14:00+00:00",
+        dayEnd: "2026-11-26T22:40:00+00:00",
+        events: [
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "18:14",
+            end: "18:19",
+            dur: "3m 38s",
+            color: "#10b981",
+            detail: "Turn 1 Briefing: Zero-dependency ingest of 8.5MB GeoJSON, stream progress loader, local file drag-drop, initial analytics & Retina Canvas scatter plot"
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "18:19",
+            end: "18:20",
+            dur: "41.0s (8,653 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 1: ReadableStream loader bar, fallback drag-and-drop, bounding box analytics, lat-corrected equirectangular Canvas & hover tooltips"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "21:12",
+            end: "21:30",
+            dur: "18m 4s",
+            color: "#10b981",
+            detail: "Turn 2 Review: Clarify PMR & route suffixes (:A/:R), elevate canvas to hero stage, add pinch/pan controls, graticules, predictive search & sequential splat engine"
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "21:30",
+            end: "21:31",
+            dur: "80.8s (23,719 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 2: Top hero canvas, touch/trackpad navigation, decimal graticule grid, client-side autocomplete, fare zone filter & multi-mode splat engine with HUD ticker"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "21:53",
+            end: "22:04",
+            dur: "10m 55s",
+            color: "#10b981",
+            detail: "Turn 3 Review: Maximize stage to 100vh full-screen, replace binary PMR with line-derived golden-ratio hues, add camera tweening, coordinate dock & smart search routing"
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "22:04",
+            end: "22:06",
+            dur: "72.8s (36,623 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 3: Edge-to-edge canvas, golden-ratio HSL spectrum, cubic ease-out camera gliding, floating coordinate pill, smart numeric/text query routing & refined glass controls"
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "22:25",
+            end: "22:38",
+            dur: "12m 38s",
+            color: "#10b981",
+            detail: "Turn 4 Review: Architectural modernist palette shift, auto-splat bloom on load, live header counter, stop/line network isolation dimming & color-matched line badge pills"
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "22:38",
+            end: "22:40",
+            dur: "87.4s (26,415 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 4: Modernist editorial palette (teals/rusts/ochres), auto-splat on ingest, live stop count header ticker, contextual network dimming & dual route search with colored line chips"
+          }
+        ]
+      }
     }
   ],
   archived: [
