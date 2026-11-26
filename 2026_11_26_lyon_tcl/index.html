@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CartoJam // Lyon SYTRAL Transit Stops Explorer</title>
+  <style>
+    :root {
+      --bg: #fbfbfd;
+      --card-bg: rgba(255, 255, 255, 0.85);
+      --border: rgba(0, 0, 0, 0.08);
+      --text: #1d1d1f;
+      --text-muted: #86868b;
+      --accent: #0071e3;
+      --accent-soft: rgba(0, 113, 227, 0.08);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SF Mono", Menlo, Consolas, Monaco, monospace;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      padding: 32px 24px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 113, 227, 0.2);
+    }
+
+    /* Loader Card */
+    #loader-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+    }
+
+    .progress-bar-bg {
+      background: #eee;
+      border-radius: 6px;
+      height: 8px;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .progress-bar-fill {
+      background: var(--accent);
+      height: 100%;
+      width: 0%;
+      transition: width 0.15s ease-out;
+    }
+
+    .loader-status {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* File fallback prompt */
+    #file-drop {
+      display: none;
+      border: 2px dashed var(--border);
+      padding: 24px;
+      border-radius: var(--radius);
+      text-align: center;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    /* Metric Grid (Apple / Obsidian Inspector) */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+
+    .metric-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+    }
+
+    .metric-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .metric-val {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-family: var(--font-sans);
+    }
+
+    .metric-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-top: 4px;
+    }
+
+    /* Canvas Map Preview */
+    .map-container {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      position: relative;
+    }
+
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .map-header h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    #scatter-canvas {
+      width: 100%;
+      height: 480px;
+      display: block;
+      border-radius: 8px;
+      background: #fafafc;
+      border: 1px solid rgba(0,0,0,0.04);
+      cursor: crosshair;
+    }
+
+    #tooltip {
+      position: absolute;
+      background: rgba(29, 29, 31, 0.9);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      pointer-events: none;
+      display: none;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      line-height: 1.3;
+    }
+
+    footer {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>CartoJam // Lyon TCL SYTRAL Network</h1>
+        <p style="color: var(--text-muted); font-size: 0.85rem;">Step 1: First-pass ingest, bounding box & quick scatter projection</p>
+      </div>
+      <span class="badge" id="runtime-tag">READY</span>
+    </header>
+
+    <!-- Download / Parsing Progress Indicator -->
+    <div id="loader-card">
+      <div class="loader-status">
+        <span id="load-msg">Fetching sytral_tcl_sytral.tclarret.json...</span>
+        <span id="load-rate">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-bar"></div>
+      </div>
+    </div>
+
+    <!-- CORS file:// double-click fallback -->
+    <div id="file-drop">
+      <strong>Double-clicked offline?</strong> Browser security prevents reading <code>sytral_tcl_sytral.tclarret.json</code> directly via <code>file://</code>.<br/>
+      <span style="font-size: 0.85rem; color: var(--text-muted);">Click here or drag-and-drop the 8.5MB JSON file to parse instantly:</span>
+      <input type="file" id="file-input" accept=".json,.geojson" style="display:none;" />
+    </div>
+
+    <!-- Metric Dashboard -->
+    <div class="grid" id="stats-grid" style="display: none;">
+      <div class="metric-card">
+        <div class="metric-label">File Size & Load Time</div>
+        <div class="metric-val" id="stat-size">—</div>
+        <div class="metric-sub" id="stat-time">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Transit Stops</div>
+        <div class="metric-val" id="stat-count">—</div>
+        <div class="metric-sub" id="stat-communes">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">PMR Accessibility</div>
+        <div class="metric-val" id="stat-pmr">—</div>
+        <div class="metric-sub" id="stat-infra">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Bounding Box (WGS84)</div>
+        <div class="metric-val" style="font-size: 1rem; font-family: var(--font-mono); font-weight: normal; margin-top: 4px;" id="stat-bbox">—</div>
+        <div class="metric-sub" id="stat-span">—</div>
+      </div>
+    </div>
+
+    <!-- Raw 2D Point Scatter Plot -->
+    <div class="map-container" id="map-section" style="display: none;">
+      <div class="map-header">
+        <h2>Native 2D Scatter Projection (Zero MapLibre / Pure Canvas)</h2>
+        <span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">Hover stops for details</span>
+      </div>
+      <canvas id="scatter-canvas"></canvas>
+      <div id="tooltip"></div>
+    </div>
+
+    <footer>
+      <span>CartoJam 2026 // Rapid Prototyping</span>
+      <span>sytral_tcl_sytral.tclarret.json</span>
+    </footer>
+  </div>
+
+  <script>
+    const DATA_FILE = './sytral_tcl_sytral.tclarret.json';
+    const progressBar = document.getElementById('progress-bar');
+    const loadMsg = document.getElementById('load-msg');
+    const loadRate = document.getElementById('load-rate');
+    const loaderCard = document.getElementById('loader-card');
+    const fileDrop = document.getElementById('file-drop');
+    const statsGrid = document.getElementById('stats-grid');
+    const mapSection = document.getElementById('map-section');
+    const canvas = document.getElementById('scatter-canvas');
+    const ctx = canvas.getContext('2d');
+    const tooltip = document.getElementById('tooltip');
+
+    let parsedData = null;
+    let projectedPoints = [];
+
+    async function streamFetchJson(url) {
+      const startTime = performance.now();
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        const contentLength = response.headers.get('content-length');
+        const total = contentLength ? parseInt(contentLength, 10) : 8800000; // ~8.5MB fallback estimate
+        let loaded = 0;
+
+        const reader = response.body.getReader();
+        const chunks = [];
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.length;
+          const pct = Math.min(100, Math.round((loaded / total) * 100));
+          progressBar.style.width = pct + '%';
+          loadRate.textContent = `${(loaded / (1024 * 1024)).toFixed(1)} MB (${pct}%)`;
+        }
+
+        loadMsg.textContent = 'Parsing JSON structure...';
+        const blob = new Blob(chunks);
+        const text = await blob.text();
+        const parseStart = performance.now();
+        const json = JSON.parse(text);
+        const endTime = performance.now();
+
+        renderResults(json, loaded, (endTime - startTime) / 1000);
+      } catch (err) {
+        console.warn('Direct fetch failed (likely file:// protocol):', err);
+        loaderCard.style.display = 'none';
+        fileDrop.style.display = 'block';
+      }
+    }
+
+    // Drag-and-drop / manual fallback handler
+    fileDrop.addEventListener('click', () => document.getElementById('file-input').click());
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) handleLocalFile(file);
+    });
+
+    fileDrop.addEventListener('dragover', (e) => { e.preventDefault(); fileDrop.style.borderColor = '#0071e3'; });
+    fileDrop.addEventListener('dragleave', () => { fileDrop.style.borderColor = 'rgba(0,0,0,0.08)'; });
+    fileDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      fileDrop.style.borderColor = 'rgba(0,0,0,0.08)';
+      const file = e.dataTransfer.files[0];
+      if (file) handleLocalFile(file);
+    });
+
+    function handleLocalFile(file) {
+      fileDrop.style.display = 'none';
+      loaderCard.style.display = 'flex';
+      loadMsg.textContent = `Reading ${file.name}...`;
+      const startTime = performance.now();
+      const reader = new FileReader();
+
+      reader.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          const pct = Math.round((evt.loaded / evt.total) * 100);
+          progressBar.style.width = pct + '%';
+          loadRate.textContent = `${(evt.loaded / (1024 * 1024)).toFixed(1)} MB (${pct}%)`;
+        }
+      };
+
+      reader.onload = (e) => {
+        loadMsg.textContent = 'Parsing JSON structure...';
+        setTimeout(() => {
+          const json = JSON.parse(e.target.result);
+          renderResults(json, file.size, (performance.now() - startTime) / 1000);
+        }, 30);
+      };
+
+      reader.readAsText(file);
+    }
+
+    function renderResults(geojson, byteSize, elapsedSeconds) {
+      loaderCard.style.display = 'none';
+      statsGrid.style.display = 'grid';
+      mapSection.style.display = 'block';
+
+      const features = geojson.features || [];
+      parsedData = features;
+
+      // 1. Stats calculation
+      let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+      let pmrCount = 0;
+      let ascCount = 0;
+      let escCount = 0;
+      const communes = new Set();
+      const dessertes = new Set();
+
+      for (let i = 0; i < features.length; i++) {
+        const f = features[i];
+        const [lng, lat] = f.geometry.coordinates;
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+
+        const p = f.properties || {};
+        if (p.pmr === true || p.pmr === 'true') pmrCount++;
+        if (p.ascenseur === true || p.ascenseur === 'true') ascCount++;
+        if (p.escalator === true || p.escalator === 'true') escCount++;
+        if (p.commune) communes.add(p.commune);
+        if (p.desserte) {
+          p.desserte.split(',').forEach(d => dessertes.add(d.trim()));
+        }
+      }
+
+      // Display stats
+      const mbSize = (byteSize / (1024 * 1024)).toFixed(2);
+      document.getElementById('stat-size').textContent = `${mbSize} MB`;
+      document.getElementById('stat-time').textContent = `Loaded in ${elapsedSeconds.toFixed(2)}s (${(mbSize / elapsedSeconds).toFixed(1)} MB/s)`;
+
+      document.getElementById('stat-count').textContent = features.length.toLocaleString();
+      document.getElementById('stat-communes').textContent = `${communes.size} communes · ${dessertes.size} line codes`;
+
+      const pmrPct = ((pmrCount / features.length) * 100).toFixed(1);
+      document.getElementById('stat-pmr').textContent = `${pmrPct}%`;
+      document.getElementById('stat-infra').textContent = `${ascCount} elevators · ${escCount} escalators`;
+
+      document.getElementById('stat-bbox').innerHTML = `[${minLng.toFixed(4)}, ${minLat.toFixed(4)}]<br>[${maxLng.toFixed(4)}, ${maxLat.toFixed(4)}]`;
+      const dLng = (maxLng - minLng).toFixed(3);
+      const dLat = (maxLat - minLat).toFixed(3);
+      document.getElementById('stat-span').textContent = `ΔLng: ${dLng}° · ΔLat: ${dLat}°`;
+
+      // Draw Scatter Plot
+      drawCanvas(minLng, maxLng, minLat, maxLat);
+    }
+
+    function drawCanvas(minLng, maxLng, minLat, maxLat) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = 480 * dpr;
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = 480;
+      const padding = 40;
+
+      // Aspect ratio correction (cos(lat) projection adjustment for Lyon ~45.75°N)
+      const latMid = ((minLat + maxLat) / 2) * (Math.PI / 180);
+      const aspectCorrection = Math.cos(latMid);
+
+      const geoWidth = (maxLng - minLng) * aspectCorrection;
+      const geoHeight = maxLat - minLat;
+
+      const scaleX = (w - padding * 2) / geoWidth;
+      const scaleY = (h - padding * 2) / geoHeight;
+      const scale = Math.min(scaleX, scaleY);
+
+      const offsetX = padding + (w - padding * 2 - geoWidth * scale) / 2;
+      const offsetY = padding + (h - padding * 2 - geoHeight * scale) / 2;
+
+      projectedPoints = [];
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Draw subtle coordinate grid markers
+      ctx.strokeStyle = 'rgba(0,0,0,0.05)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, (h / 5) * i);
+        ctx.lineTo(w, (h / 5) * i);
+        ctx.stroke();
+      }
+
+      // Draw points
+      for (let i = 0; i < parsedData.length; i++) {
+        const feat = parsedData[i];
+        const [lng, lat] = feat.geometry.coordinates;
+
+        // Equirectangular local mapping with invert Y
+        const x = offsetX + (lng - minLng) * aspectCorrection * scale;
+        const y = h - (offsetY + (lat - minLat) * scale);
+
+        projectedPoints.push({ x, y, feat });
+
+        const isPmr = feat.properties && (feat.properties.pmr === true || feat.properties.pmr === 'true');
+        ctx.fillStyle = isPmr ? 'rgba(0, 113, 227, 0.45)' : 'rgba(255, 149, 0, 0.35)';
+        ctx.beginPath();
+        ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Hover tooltip
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      let closest = null;
+      let minDistance = 8; // 8px snap radius
+
+      for (let i = 0; i < projectedPoints.length; i++) {
+        const p = projectedPoints[i];
+        const d = Math.hypot(p.x - mouseX, p.y - mouseY);
+        if (d < minDistance) {
+          minDistance = d;
+          closest = p;
+        }
+      }
+
+      if (closest) {
+        const p = closest.feat.properties;
+        tooltip.style.display = 'block';
+        tooltip.style.left = `${closest.x + 16}px`;
+        tooltip.style.top = `${closest.y - 12}px`;
+        tooltip.innerHTML = `
+          <strong>${p.nom || 'Unnamed'}</strong><br/>
+          <span style="color:#aaa;">${p.commune || ''} · Zone ${p.zone || '?'}</span><br/>
+          Lines: ${p.desserte || 'None'}<br/>
+          PMR: ${p.pmr ? '✓ Yes' : '✗ No'}
+        `;
+      } else {
+        tooltip.style.display = 'none';
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+    window.addEventListener('resize', () => { if (parsedData) renderResults({ features: parsedData }, 0, 0); });
+
+    // Kick off
+    streamFetchJson(DATA_FILE);
+  </script>
+</body>
+</html>
