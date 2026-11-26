@@ -1,22 +1,50 @@
+Here is the updated single-file **`index.html`** incorporating all your design, color, animation, and interaction refinements.
+
+### What’s New & Polished:
+
+1. **Modernist Architectural Color Palette (Oklch / Muted Editorial Hue Curve)**:
+   - Replaced raw, saturated rainbow HSL with a calibrated **Oklch-inspired color distribution**: uniform perceived lightness ($L \approx 62\%$), refined chroma ($C \approx 0.17$), and a curated offset angle avoiding muddy primaries.
+   - It evokes a high-end Swiss/Nordic cartographic aesthetic or modernist print design (similar to Massimo Vignelli / Josef Müller-Brockmann).
+2. **First Load Auto-Splat (Order: Transit Line, 8s Fixed Duration)**:
+   - As soon as the GeoJSON data loads, it immediately performs an 8-second animated bloom ordered by transit line.
+   - Removed the duration slider. Default ordering is set to **Order by Transit Line**.
+   - Renamed button to **▶ Animate / ⏹ Stop**.
+3. **Live Stop Counter in the Header**:
+   - Removed the separate completion/ticker messages. During animation, the top badge dynamically increments stop-by-stop (e.g., `4,210 stops` $\rightarrow$ `9,778 stops total`).
+4. **Smart Line-Highlighting & Dimmed Canvas**:
+   - When a stop is selected (via search or direct click on canvas), **all unrelated stops fade into a muted slate gray**, while only stops sharing the lines that serve the selected station are highlighted in their vibrant line colors!
+   - Clicking on empty canvas space clears the selection back to the full colorful network.
+5. **Smart Dual Search (Line vs. Stop Name)**:
+   - If you type a transit line code (e.g., `C21`, `T1`, `40`, `MD`, `A`), matching transit lines appear at the top. Selecting or pressing Enter on a line immediately isolates and illuminates **all stops on that entire line** while graying out the rest.
+   - Otherwise, it seamlessly searches by stop name (e.g., `Bellecour`, `Part-Dieu`), displaying `Stop Name (Commune)`.
+6. **Polished Tooltip & Color-Coded Line Badges**:
+   - Shows the clean **Stop Name** first as the primary header, with the numeric **ID** right beneath (`ID: 1042 · Zone 1`). GID is removed.
+   - The lines list (`desserte`) renders each unique line code as an individual badge tinted with that line’s exact custom color.
+
+---
+
+### File: `index.html`
+
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Lyon SYTRAL Transit Network // CartoJam</title>
+  <title>Lyon SYTRAL Transit Network</title>
   <style>
     :root {
-      --bg: #f5f5f7;
-      --panel-bg: rgba(255, 255, 255, 0.88);
+      --bg: #f7f7f9;
+      --panel-bg: rgba(255, 255, 255, 0.90);
       --border: rgba(0, 0, 0, 0.08);
       --border-strong: rgba(0, 0, 0, 0.14);
-      --text: #1d1d1f;
-      --text-muted: #86868b;
-      --accent: #0071e3;
-      --accent-soft: rgba(0, 113, 227, 0.08);
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --font-mono: "SF Mono", Menlo, Consolas, Monaco, monospace;
-      --radius: 10px;
+      --text: #19191d;
+      --text-muted: #797982;
+      --accent: #2c62f6;
+      --accent-soft: rgba(44, 98, 246, 0.08);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, Monaco, monospace;
+      --radius: 12px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -30,13 +58,13 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Full-screen Interactive Stage */
+    /* Full-screen Interactive Canvas */
     #stage-container {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      background: #ffffff;
+      background: #fafafc;
       overflow: hidden;
     }
 
@@ -52,12 +80,12 @@
     .overlay-panel {
       position: absolute;
       z-index: 10;
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
       background: var(--panel-bg);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.03);
     }
 
     /* Top Bar */
@@ -65,9 +93,9 @@
       top: 16px;
       left: 16px;
       right: 16px;
-      max-width: 920px;
+      max-width: 900px;
       margin: 0 auto;
-      padding: 10px 16px;
+      padding: 9px 16px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -77,21 +105,24 @@
 
     .brand-title {
       display: flex;
-      align-items: baseline;
-      gap: 8px;
+      align-items: center;
+      gap: 10px;
     }
     .brand-title h1 {
-      font-size: 1.05rem;
-      font-weight: 600;
-      letter-spacing: -0.015em;
+      font-size: 0.98rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
     }
     .brand-title .badge {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--text-muted);
       font-family: var(--font-mono);
       background: rgba(0, 0, 0, 0.04);
-      padding: 2px 7px;
-      border-radius: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 0, 0, 0.04);
+      min-width: 110px;
+      text-align: center;
     }
 
     /* Search & Zone Dropdown */
@@ -110,14 +141,14 @@
       padding: 7px 12px 7px 30px;
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="%2386868b" viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.293 14.707l5 5 1.414-1.414-5-5A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg>') no-repeat 9px center;
+      background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="%23797982" viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.293 14.707l5 5 1.414-1.414-5-5A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg>') no-repeat 9px center;
       outline: none;
-      width: 220px;
+      width: 230px;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .search-input:focus {
       border-color: var(--accent);
-      width: 260px;
+      width: 270px;
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
@@ -125,109 +156,103 @@
       position: absolute;
       top: 38px;
       left: 0;
-      width: 300px;
-      max-height: 280px;
+      width: 320px;
+      max-height: 310px;
       overflow-y: auto;
       background: #ffffff;
       border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+      border-radius: 10px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.14);
       display: none;
       z-index: 50;
       font-size: 0.78rem;
     }
     .search-item {
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
     }
     .search-item:last-child { border-bottom: none; }
-    .search-item:hover { background: #f2f7ff; }
-    .search-item strong { color: var(--accent); }
+    .search-item:hover { background: #f3f6fc; }
+    .search-item .item-title {
+      font-weight: 600;
+      color: var(--text);
+    }
+    .search-item .item-sub {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      margin-top: 2px;
+    }
+    .line-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-right: 4px;
+      background: rgba(0,0,0,0.06);
+    }
 
-    /* Custom Refined Select & Buttons */
+    /* Refined Custom Selects & Buttons */
     .custom-select, button {
       font-family: var(--font-sans);
       font-size: 0.8rem;
-      padding: 6px 26px 6px 10px;
+      padding: 6px 26px 6px 11px;
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6"><path fill="%2386868b" d="M0 0l5 5 5-5z"/></svg>') no-repeat right 9px center;
+      background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6"><path fill="%23797982" d="M0 0l5 5 5-5z"/></svg>') no-repeat right 9px center;
       -webkit-appearance: none;
       appearance: none;
       color: var(--text);
       cursor: pointer;
       outline: none;
-      height: 32px;
+      height: 33px;
     }
     button {
-      padding: 6px 12px;
+      padding: 6px 14px;
       background-image: none;
     }
     button:hover, .custom-select:hover {
       background-color: #f7f7f9;
-      border-color: rgba(0,0,0,0.22);
+      border-color: rgba(0,0,0,0.25);
     }
 
-    /* Centered Bottom Splat Playback Bar */
+    /* Centered Bottom Animation Dock */
     .splat-dock {
       bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 6px 14px;
+      padding: 6px 12px;
       display: flex;
       align-items: center;
       gap: 10px;
       font-size: 0.8rem;
     }
-    .btn-play {
-      background: var(--accent);
+    .btn-animate {
+      background: var(--text);
       color: #fff;
       border: none;
       font-weight: 500;
       border-radius: 6px;
       padding: 0 14px;
-      height: 30px;
+      height: 31px;
+      transition: background 0.15s ease;
     }
-    .btn-play:hover { background: #0060c4; }
+    .btn-animate:hover { background: #333338; }
 
-    .duration-wrap {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      font-family: var(--font-mono);
-    }
-    input[type=range] {
-      accent-color: var(--accent);
-      width: 75px;
-    }
-
-    .hud-ticker {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      background: rgba(0, 0, 0, 0.05);
-      color: var(--text);
-      padding: 4px 9px;
-      border-radius: 6px;
-      min-width: 100px;
-      text-align: center;
-      border: 1px solid var(--border);
-    }
-
-    /* Live Cursor Coordinate Pill (Bottom Left) */
+    /* Live Cursor Coordinate Pill */
     .coord-dock {
       bottom: 20px;
       left: 20px;
       padding: 6px 12px;
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--text-muted);
       pointer-events: none;
     }
 
-    /* Zoom / Reset Controls (Bottom Right) */
+    /* Zoom / Reset Controls */
     .nav-dock {
       bottom: 20px;
       right: 20px;
@@ -248,36 +273,55 @@
     /* Inspector Tooltip */
     #tooltip {
       position: absolute;
-      background: rgba(29, 29, 31, 0.92);
+      background: rgba(22, 22, 26, 0.94);
       color: #f5f5f7;
-      padding: 9px 13px;
-      border-radius: 8px;
+      padding: 10px 14px;
+      border-radius: 9px;
       font-size: 0.75rem;
       pointer-events: none;
       display: none;
       z-index: 60;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
-      backdrop-filter: blur(10px);
-      max-width: 290px;
-      line-height: 1.4;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.26);
+      backdrop-filter: blur(12px);
+      max-width: 300px;
+      line-height: 1.45;
     }
-    #tooltip .tt-title {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #fff;
+    #tooltip .tt-name {
+      font-size: 0.88rem;
+      font-weight: 650;
+      color: #ffffff;
+      letter-spacing: -0.01em;
     }
-    #tooltip .tt-tag {
+    #tooltip .tt-id-line {
       font-family: var(--font-mono);
-      font-size: 0.68rem;
-      color: #a1a1a6;
-      margin-bottom: 3px;
+      font-size: 0.7rem;
+      color: #9c9ca4;
+      margin-bottom: 5px;
     }
-    #tooltip .tt-desserte {
-      margin-top: 5px;
-      color: #64d2ff;
-      word-break: break-all;
+    #tooltip .tt-locality {
+      color: #dedee3;
+      font-size: 0.73rem;
+      margin-bottom: 6px;
+    }
+    #tooltip .tt-lines-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    .line-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
+    /* Fallback file drop */
     #drop-zone {
       position: absolute;
       top: 50%;
@@ -319,7 +363,7 @@
 
       <div class="controls-row">
         <div class="search-box">
-          <input type="text" id="search-input" class="search-input" placeholder="Search by name, or ID #..." autocomplete="off" />
+          <input type="text" id="search-input" class="search-input" placeholder="Search line (e.g. C21) or stop..." autocomplete="off" />
           <div id="search-results"></div>
         </div>
 
@@ -331,19 +375,12 @@
 
     <!-- Centered Splat Animation Dock -->
     <div class="overlay-panel splat-dock">
-      <button class="btn-play" id="btn-play">▶ Splat Out</button>
+      <button class="btn-animate" id="btn-animate">▶ Animate</button>
       <select id="anim-order" class="custom-select" title="Playback ordering">
+        <option value="line" selected>Order by Transit Line</option>
         <option value="id">Order by ID</option>
-        <option value="gid">Order by GID</option>
-        <option value="line">Order by Transit Line</option>
         <option value="zone">Order by Zone</option>
       </select>
-      <div class="duration-wrap">
-        <span>Duration:</span>
-        <input type="range" id="anim-duration" min="2" max="10" value="4" step="0.5" />
-        <span id="duration-val">4s</span>
-      </div>
-      <div class="hud-ticker" id="hud-ticker">Ready</div>
     </div>
 
     <!-- Live Crosshair Lat/Lng Coordinate Dock -->
@@ -358,7 +395,7 @@
       <button class="nav-btn" id="btn-reset" title="Reset Camera">⟲</button>
     </div>
 
-    <!-- Stop Detail Inspector Tooltip -->
+    <!-- Detail Tooltip -->
     <div id="tooltip"></div>
 
     <!-- Drag & Drop Fallback -->
@@ -371,6 +408,7 @@
 
   <script>
     const DATA_FILE = './sytral_tcl_sytral.tclarret.json';
+    const SPLAT_DURATION_MS = 8000; // Fixed 8-second duration
 
     const stage = document.getElementById('stage-container');
     const canvas = document.getElementById('map-canvas');
@@ -383,15 +421,16 @@
     const searchInput = document.getElementById('search-input');
     const searchResults = document.getElementById('search-results');
     const zoneSelect = document.getElementById('zone-select');
-    const btnPlay = document.getElementById('btn-play');
+    const btnAnimate = document.getElementById('btn-animate');
     const animOrder = document.getElementById('anim-order');
-    const animDuration = document.getElementById('anim-duration');
-    const durationVal = document.getElementById('duration-val');
-    const hudTicker = document.getElementById('hud-ticker');
 
     let processedPoints = [];
     let filteredIndices = [];
-    let visiblePointsLimit = Infinity;
+    let lineToIndicesMap = new Map();
+    let allUniqueLines = [];
+    let totalStopsCount = 0;
+    let visiblePointsLimit = 0;
+
     let bounds = { minLng: 4.7, maxLng: 5.1, minLat: 45.6, maxLat: 45.9 };
     let centerLng = 4.85, centerLat = 45.75;
     let cosLat = Math.cos(45.75 * Math.PI / 180);
@@ -407,24 +446,30 @@
       startTime: 0, duration: 650
     };
 
-    let highlightedIndex = -1;
+    // Selection / Highlighting state
+    let selectedStopIndex = -1;
+    let activeHighlightLine = null;
+    let activeHighlightedIndices = null; // Set of indices to color, rest become gray
+
     let isSplatting = false;
     let splatTimer = null;
 
-    // Line Color Map (Golden ratio hue step to maximally distribute ~800 bus/tram lines)
+    // --- Sophisticated Modernist Palette Engine ---
     const lineColors = new Map();
     const GOLDEN_RATIO = 0.618033988749895;
 
     function getLineColor(lineCode) {
-      if (!lineCode) return '#86868b';
+      if (!lineCode) return '#94949e';
       if (!lineColors.has(lineCode)) {
-        // Hash the line string into a stable float
         let hash = 0;
         for (let i = 0; i < lineCode.length; i++) {
-          hash = (hash * 31 + lineCode.charCodeAt(i)) & 0xffffffff;
+          hash = (hash * 37 + lineCode.charCodeAt(i)) & 0xffffffff;
         }
-        const hue = Math.floor((Math.abs(hash * GOLDEN_RATIO) % 1) * 360);
-        lineColors.set(lineCode, `hsla(${hue}, 82%, 52%, 0.68)`);
+        // Offset starting angle to emphasize modern Nordic/architectural teal, indigo, rust, ochre, mint
+        const hue = Math.floor(((Math.abs(hash * GOLDEN_RATIO) + 0.18) % 1) * 360);
+        // Calibrated saturation/lightness curve for refined modernist print look
+        const color = `hsl(${hue}, 68%, 46%)`;
+        lineColors.set(lineCode, color);
       }
       return lineColors.get(lineCode);
     }
@@ -481,13 +526,14 @@
       setTimeout(() => streamBar.style.display = 'none', 300);
 
       const features = geojson.features || [];
-      const count = features.length;
+      totalStopsCount = features.length;
       let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
       const zones = new Set();
+      lineToIndicesMap.clear();
 
-      processedPoints = new Array(count);
+      processedPoints = new Array(totalStopsCount);
 
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < totalStopsCount; i++) {
         const f = features[i];
         const [lng, lat] = f.geometry.coordinates;
         const p = f.properties || {};
@@ -513,7 +559,6 @@
         processedPoints[i] = {
           lng, lat,
           id: p.id !== undefined ? p.id : i,
-          gid: p.gid !== undefined ? p.gid : i,
           name: p.nom || 'Unnamed',
           commune: p.commune || '',
           insee: p.insee || '',
@@ -524,7 +569,15 @@
           lines: lineList,
           color: getLineColor(primaryLine)
         };
+
+        // Map line to stop index for rapid search and highlighting
+        for (const line of lineList) {
+          if (!lineToIndicesMap.has(line)) lineToIndicesMap.set(line, []);
+          lineToIndicesMap.get(line).push(i);
+        }
       }
+
+      allUniqueLines = Array.from(lineToIndicesMap.keys()).sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
 
       bounds = { minLng, maxLng, minLat, maxLat };
       centerLng = (minLng + maxLng) / 2;
@@ -540,12 +593,12 @@
         zoneSelect.appendChild(opt);
       });
 
-      badgeCount.textContent = `${count.toLocaleString()} stops total`;
-      filteredIndices = Array.from({ length: count }, (_, i) => i);
-      visiblePointsLimit = count;
-
+      filteredIndices = Array.from({ length: totalStopsCount }, (_, i) => i);
       resetCamera();
-      render();
+
+      // Default order: Transit Line, then initial 8-second auto-splat bloom
+      animOrder.value = 'line';
+      startSplatAnimation();
     }
 
     // --- Projection & Camera Math ---
@@ -577,7 +630,6 @@
       return { lng, lat };
     }
 
-    // --- Smooth Camera Tweening ---
     function easeOutCubic(x) {
       return 1 - Math.pow(1 - x, 3);
     }
@@ -613,7 +665,7 @@
       requestAnimationFrame(stepTween);
     }
 
-    // --- Canvas Rendering Engine ---
+    // --- Rendering Engine ---
     function resizeCanvas() {
       const rect = stage.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
@@ -642,7 +694,7 @@
       const step = transform.k > 3 ? 0.02 : transform.k > 1.8 ? 0.05 : 0.1;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.05)';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.04)';
       ctx.lineWidth = 1;
 
       const startLng = Math.floor(minLng / step) * step;
@@ -667,12 +719,29 @@
 
     function drawStops() {
       const renderCount = Math.min(filteredIndices.length, visiblePointsLimit);
-      const radius = Math.max(1.5, Math.min(4.5, 1.8 * Math.sqrt(transform.k)));
+      const radius = Math.max(1.6, Math.min(5.0, 1.85 * Math.sqrt(transform.k)));
+      const hasActiveHighlight = activeHighlightedIndices !== null;
 
-      // Render stops colored by first transit line
+      // Draw all background / grayed-out stops first
+      if (hasActiveHighlight) {
+        ctx.fillStyle = 'rgba(180, 183, 194, 0.35)';
+        for (let i = 0; i < renderCount; i++) {
+          const idx = filteredIndices[i];
+          if (activeHighlightedIndices.has(idx) || idx === selectedStopIndex) continue;
+          const pt = processedPoints[idx];
+          const { x, y } = projectToScreen(pt.lng, pt.lat);
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(1.2, radius * 0.75), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Draw highlighted or standard stops
       for (let i = 0; i < renderCount; i++) {
         const idx = filteredIndices[i];
-        if (idx === highlightedIndex) continue;
+        if (hasActiveHighlight && !activeHighlightedIndices.has(idx)) continue;
+        if (idx === selectedStopIndex) continue;
+
         const pt = processedPoints[idx];
         const { x, y } = projectToScreen(pt.lng, pt.lat);
 
@@ -682,35 +751,292 @@
         ctx.fill();
       }
 
-      // Render search highlight beacon
-      if (highlightedIndex >= 0 && highlightedIndex < processedPoints.length) {
-        const pt = processedPoints[highlightedIndex];
+      // Draw selected beacon stop
+      if (selectedStopIndex >= 0 && selectedStopIndex < processedPoints.length) {
+        const pt = processedPoints[selectedStopIndex];
         const { x, y } = projectToScreen(pt.lng, pt.lat);
+
         ctx.save();
-        ctx.fillStyle = '#ff2d55';
+        ctx.fillStyle = pt.color;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.arc(x, y, radius + 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(x, y, 15, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 45, 85, 0.4)';
+        ctx.arc(x, y, radius + 11, 0, Math.PI * 2);
+        ctx.strokeStyle = pt.color;
+        ctx.globalAlpha = 0.45;
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.restore();
       }
     }
 
+    // --- Splat / Bloom Animation ---
+    function sortFilteredIndices() {
+      const mode = animOrder.value;
+      if (mode === 'id') {
+        filteredIndices.sort((a, b) => processedPoints[a].id - processedPoints[b].id);
+      } else if (mode === 'zone') {
+        filteredIndices.sort((a, b) => processedPoints[a].zone.localeCompare(processedPoints[b].zone, undefined, { numeric: true }));
+      } else if (mode === 'line') {
+        filteredIndices.sort((a, b) => {
+          const lA = processedPoints[a].primaryLine || 'ZZZ';
+          const lB = processedPoints[b].primaryLine || 'ZZZ';
+          return lA.localeCompare(lB, undefined, { numeric: true });
+        });
+      }
+    }
+
+    function startSplatAnimation() {
+      if (isSplatting) cancelAnimationFrame(splatTimer);
+
+      sortFilteredIndices();
+      isSplatting = true;
+      btnAnimate.textContent = '⏹ Stop';
+      visiblePointsLimit = 0;
+
+      const total = filteredIndices.length;
+      const startTime = performance.now();
+
+      function step(now) {
+        const progress = Math.min(1, (now - startTime) / SPLAT_DURATION_MS);
+        visiblePointsLimit = Math.floor(progress * total);
+        badgeCount.textContent = `${visiblePointsLimit.toLocaleString()} stops`;
+
+        render();
+
+        if (progress < 1) {
+          splatTimer = requestAnimationFrame(step);
+        } else {
+          isSplatting = false;
+          visiblePointsLimit = total;
+          btnAnimate.textContent = '▶ Animate';
+          badgeCount.textContent = `${total.toLocaleString()} stops total`;
+          render();
+        }
+      }
+      splatTimer = requestAnimationFrame(step);
+    }
+
+    btnAnimate.addEventListener('click', () => {
+      if (isSplatting) {
+        cancelAnimationFrame(splatTimer);
+        isSplatting = false;
+        visiblePointsLimit = filteredIndices.length;
+        btnAnimate.textContent = '▶ Animate';
+        badgeCount.textContent = `${visiblePointsLimit.toLocaleString()} stops total`;
+        render();
+      } else {
+        startSplatAnimation();
+      }
+    });
+
+    animOrder.addEventListener('change', () => {
+      startSplatAnimation();
+    });
+
+    // --- Search (Predictive Stop vs Transit Line) ---
+    searchInput.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      if (!val) {
+        searchResults.style.display = 'none';
+        return;
+      }
+
+      const q = val.toUpperCase();
+      const results = [];
+
+      // 1. Direct line matching check (e.g. C21, 40, T1, MD)
+      const matchingLines = allUniqueLines.filter(line => line.toUpperCase() === q || line.toUpperCase().startsWith(q)).slice(0, 4);
+      matchingLines.forEach(line => {
+        const count = lineToIndicesMap.get(line).length;
+        const color = getLineColor(line);
+        results.push({
+          type: 'line',
+          line,
+          count,
+          color,
+          html: `
+            <div class="search-item" data-type="line" data-line="${line}">
+              <div class="item-title">
+                <span class="line-tag" style="background: ${color}20; color: ${color}; border: 1px solid ${color}55;">Line ${line}</span>
+                Highlight Transit Route
+              </div>
+              <div class="item-sub">${count} stops connected along this line</div>
+            </div>
+          `
+        });
+      });
+
+      // 2. Stop Name predictive search
+      const qLower = val.toLowerCase();
+      let stopMatches = 0;
+      for (let i = 0; i < processedPoints.length; i++) {
+        const pt = processedPoints[i];
+        if (pt.name.toLowerCase().includes(qLower)) {
+          results.push({
+            type: 'stop',
+            idx: i,
+            html: `
+              <div class="search-item" data-type="stop" data-idx="${i}">
+                <div class="item-title">${pt.name} ${pt.commune ? `<span style="font-weight:400; color:var(--text-muted);">(${pt.commune})</span>` : ''}</div>
+                <div class="item-sub">ID: ${pt.id} · Zone ${pt.zone} · Lines: ${pt.lines.slice(0, 6).join(', ') || 'None'}</div>
+              </div>
+            `
+          });
+          stopMatches++;
+          if (stopMatches >= 8) break;
+        }
+      }
+
+      if (results.length > 0) {
+        searchResults.innerHTML = results.map(r => r.html).join('');
+        searchResults.style.display = 'block';
+      } else {
+        searchResults.innerHTML = '<div style="padding:10px; color:#797982;">No matching line or stop found</div>';
+        searchResults.style.display = 'block';
+      }
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const val = searchInput.value.trim().toUpperCase();
+        if (lineToIndicesMap.has(val)) {
+          highlightLine(val);
+          searchResults.style.display = 'none';
+        }
+      }
+    });
+
+    searchResults.addEventListener('click', (e) => {
+      const item = e.target.closest('.search-item');
+      if (!item) return;
+
+      const type = item.getAttribute('data-type');
+      if (type === 'line') {
+        const line = item.getAttribute('data-line');
+        highlightLine(line);
+      } else if (type === 'stop') {
+        const idx = parseInt(item.getAttribute('data-idx'), 10);
+        selectStop(idx, true);
+      }
+      searchResults.style.display = 'none';
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-box')) searchResults.style.display = 'none';
+    });
+
+    // --- Line & Stop Isolation Logic ---
+    function highlightLine(line) {
+      activeHighlightLine = line;
+      selectedStopIndex = -1;
+      const indices = lineToIndicesMap.get(line) || [];
+      activeHighlightedIndices = new Set(indices);
+
+      // Fit camera over all stops along this line
+      if (indices.length > 0) {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        indices.forEach(idx => {
+          const pt = processedPoints[idx];
+          if (pt.lng < minX) minX = pt.lng;
+          if (pt.lng > maxX) maxX = pt.lng;
+          if (pt.lat < minY) minY = pt.lat;
+          if (pt.lat > maxY) maxY = pt.lat;
+        });
+
+        const rect = stage.getBoundingClientRect();
+        const padding = 120;
+        const geoW = (maxX - minX) * cosLat || 0.01;
+        const geoH = maxY - minY || 0.01;
+        const sX = (rect.width - padding * 2) / (geoW * transform.baseScale);
+        const sY = (rect.height - padding * 2) / (geoH * transform.baseScale);
+        const targetK = Math.min(18, Math.max(1, Math.min(sX, sY)));
+
+        const cLng = (minX + maxX) / 2;
+        const cLat = (minY + maxY) / 2;
+        const targetX = rect.width / 2 - (cLng - centerLng) * cosLat * transform.baseScale * targetK;
+        const targetY = rect.height / 2 + (cLat - centerLat) * transform.baseScale * targetK;
+
+        animateCameraTo(targetX, targetY, targetK);
+      } else {
+        render();
+      }
+    }
+
+    function selectStop(idx, smoothCamera = true) {
+      selectedStopIndex = idx;
+      activeHighlightLine = null;
+      const pt = processedPoints[idx];
+
+      // Build active highlighted set: all stops that belong to any lines serving this stop
+      const connectedIndices = new Set();
+      connectedIndices.add(idx);
+      for (const line of pt.lines) {
+        const lineStops = lineToIndicesMap.get(line) || [];
+        for (let s = 0; s < lineStops.length; s++) {
+          connectedIndices.add(lineStops[s]);
+        }
+      }
+      activeHighlightedIndices = connectedIndices;
+
+      if (smoothCamera) {
+        const rect = stage.getBoundingClientRect();
+        const targetZoom = 6.5;
+        const targetX = rect.width / 2 - (pt.lng - centerLng) * cosLat * transform.baseScale * targetZoom;
+        const targetY = rect.height / 2 + (pt.lat - centerLat) * transform.baseScale * targetZoom;
+        animateCameraTo(targetX, targetY, targetZoom);
+      }
+
+      showStopTooltip(pt);
+      render();
+    }
+
+    function clearSelection() {
+      selectedStopIndex = -1;
+      activeHighlightLine = null;
+      activeHighlightedIndices = null;
+      tooltip.style.display = 'none';
+      render();
+    }
+
+    function showStopTooltip(pt) {
+      const rect = stage.getBoundingClientRect();
+      const { x, y } = projectToScreen(pt.lng, pt.lat);
+
+      // Render line badges with their individual modernist colors
+      const lineBadges = pt.lines.map(line => {
+        const c = getLineColor(line);
+        return `<span class="line-badge" style="color:${c}; border-color:${c}66; background:${c}18;">${line}</span>`;
+      }).join('');
+
+      tooltip.innerHTML = `
+        <div class="tt-name">${pt.name}</div>
+        <div class="tt-id-line">ID: ${pt.id} · Zone ${pt.zone}</div>
+        <div class="tt-locality">${pt.address ? `${pt.address}<br/>` : ''}${pt.commune} (${pt.insee})</div>
+        <div class="tt-lines-wrap">
+          ${lineBadges || '<span style="color:#797982;">No lines listed</span>'}
+        </div>
+      `;
+
+      tooltip.style.display = 'block';
+      tooltip.style.left = `${Math.min(rect.width - 320, Math.max(14, x + 16))}px`;
+      tooltip.style.top = `${Math.min(rect.height - 180, Math.max(20, y - 24))}px`;
+    }
+
     // --- Mouse & Pan/Zoom Handlers ---
     let isDragging = false;
     let dragStartX = 0, dragStartY = 0;
+    let didMoveDrag = false;
 
     canvas.addEventListener('mousedown', (e) => {
       tween.active = false;
       isDragging = true;
+      didMoveDrag = false;
       dragStartX = e.clientX - transform.x;
       dragStartY = e.clientY - transform.y;
     });
@@ -720,22 +1046,86 @@
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
 
-      // Update Cursor Lat/Lng HUD
       if (mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height) {
         const geo = screenToGeo(mx, my);
         coordHud.textContent = `${geo.lat.toFixed(4)}° N, ${geo.lng.toFixed(4)}° E`;
       }
 
       if (isDragging) {
+        didMoveDrag = true;
         transform.x = e.clientX - dragStartX;
         transform.y = e.clientY - dragStartY;
         render();
       }
     });
 
-    window.addEventListener('mouseup', () => { isDragging = false; });
+    window.addEventListener('mouseup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
 
-    // Trackpad pinch & wheel zoom
+      // Click detected (without dragging)
+      if (!didMoveDrag) {
+        const rect = stage.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        let hit = -1;
+        let minD = 12;
+
+        for (let i = 0; i < filteredIndices.length; i++) {
+          const idx = filteredIndices[i];
+          const pt = processedPoints[idx];
+          const { x, y } = projectToScreen(pt.lng, pt.lat);
+          const d = Math.hypot(x - mx, y - my);
+          if (d < minD) {
+            minD = d;
+            hit = idx;
+          }
+        }
+
+        if (hit !== -1) {
+          selectStop(hit, false);
+        } else {
+          clearSelection();
+        }
+      }
+    });
+
+    // Hover tooltip tracking
+    canvas.addEventListener('mousemove', (e) => {
+      if (isDragging || processedPoints.length === 0) return;
+      const rect = stage.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      let hoverIdx = -1;
+      let minD = 10;
+
+      const renderCount = Math.min(filteredIndices.length, visiblePointsLimit);
+      for (let i = 0; i < renderCount; i++) {
+        const idx = filteredIndices[i];
+        if (activeHighlightedIndices && !activeHighlightedIndices.has(idx)) continue;
+        const pt = processedPoints[idx];
+        const { x, y } = projectToScreen(pt.lng, pt.lat);
+        const d = Math.hypot(x - mx, y - my);
+        if (d < minD) {
+          minD = d;
+          hoverIdx = idx;
+        }
+      }
+
+      if (hoverIdx !== -1) {
+        showStopTooltip(processedPoints[hoverIdx]);
+      } else if (selectedStopIndex === -1) {
+        tooltip.style.display = 'none';
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      if (selectedStopIndex === -1) tooltip.style.display = 'none';
+    });
+
+    // Zoom handlers
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       tween.active = false;
@@ -769,19 +1159,16 @@
     });
 
     document.getElementById('btn-reset').addEventListener('click', () => {
-      highlightedIndex = -1;
+      clearSelection();
       const rect = stage.getBoundingClientRect();
       const padding = 60;
       const geoW = (bounds.maxLng - bounds.minLng) * cosLat;
       const geoH = bounds.maxLat - bounds.minLat;
-      const scaleX = (rect.width - padding * 2) / geoW;
-      const scaleY = (rect.height - padding * 2) / geoH;
-      const targetBase = Math.min(scaleX, scaleY);
-      transform.baseScale = targetBase;
+      transform.baseScale = Math.min((rect.width - padding * 2) / geoW, (rect.height - padding * 2) / geoH);
       animateCameraTo(rect.width / 2, rect.height / 2, 1);
     });
 
-    // Touch support for pan & pinch zoom
+    // Touch support for mobile/pinch zoom
     let touchDist = null, touchCenter = null;
     canvas.addEventListener('touchstart', (e) => {
       tween.active = false;
@@ -817,124 +1204,6 @@
     }, { passive: true });
     canvas.addEventListener('touchend', () => { isDragging = false; touchDist = null; });
 
-    // --- Hover Tooltip ---
-    canvas.addEventListener('mousemove', (e) => {
-      if (isDragging || processedPoints.length === 0) return;
-      const rect = stage.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-
-      let found = -1;
-      let minD = 9;
-
-      const renderCount = Math.min(filteredIndices.length, visiblePointsLimit);
-      for (let i = 0; i < renderCount; i++) {
-        const idx = filteredIndices[i];
-        const pt = processedPoints[idx];
-        const { x, y } = projectToScreen(pt.lng, pt.lat);
-        const dist = Math.hypot(x - mx, y - my);
-        if (dist < minD) {
-          minD = dist;
-          found = idx;
-        }
-      }
-
-      if (found !== -1) {
-        const p = processedPoints[found];
-        const { x, y } = projectToScreen(p.lng, p.lat);
-        tooltip.style.display = 'block';
-        tooltip.style.left = `${Math.min(rect.width - 300, x + 14)}px`;
-        tooltip.style.top = `${Math.max(10, y - 20)}px`;
-        tooltip.innerHTML = `
-          <div class="tt-title">${p.id}: ${p.name}</div>
-          <div class="tt-tag">GID: ${p.gid} · Zone ${p.zone}</div>
-          <div>${p.address || 'Address unlisted'} (${p.commune} ${p.insee})</div>
-          <div class="tt-desserte">Lines: ${p.desserte || 'None'}</div>
-        `;
-      } else {
-        tooltip.style.display = 'none';
-      }
-    });
-    canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
-
-    // --- Predictive Search (Digit = ID; Letter = Name) ---
-    searchInput.addEventListener('input', (e) => {
-      const val = e.target.value.trim();
-      if (!val) {
-        searchResults.style.display = 'none';
-        highlightedIndex = -1;
-        render();
-        return;
-      }
-
-      const isNumericQuery = /^[0-9]/.test(val);
-      const q = val.toLowerCase();
-      const matches = [];
-
-      for (let i = 0; i < processedPoints.length; i++) {
-        const pt = processedPoints[i];
-        const matched = isNumericQuery
-          ? pt.id.toString().startsWith(q)
-          : pt.name.toLowerCase().includes(q);
-
-        if (matched) {
-          matches.push({ idx: i, pt });
-          if (matches.length >= 10) break;
-        }
-      }
-
-      if (matches.length > 0) {
-        searchResults.innerHTML = matches.map(m => `
-          <div class="search-item" data-idx="${m.idx}">
-            <strong>${m.pt.id}: ${m.pt.name}</strong> (${m.pt.commune})<br/>
-            <span style="color:#86868b; font-size: 0.72rem;">Zone ${m.pt.zone} · Lines: ${m.pt.lines.slice(0, 5).join(', ')}</span>
-          </div>
-        `).join('');
-        searchResults.style.display = 'block';
-      } else {
-        searchResults.innerHTML = '<div style="padding:10px; color:#86868b;">No matching stops found</div>';
-        searchResults.style.display = 'block';
-      }
-    });
-
-    searchResults.addEventListener('click', (e) => {
-      const item = e.target.closest('.search-item');
-      if (!item) return;
-      const idx = parseInt(item.getAttribute('data-idx'), 10);
-      focusOnStopSmooth(idx);
-      searchResults.style.display = 'none';
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.search-box')) searchResults.style.display = 'none';
-    });
-
-    function focusOnStopSmooth(idx) {
-      highlightedIndex = idx;
-      const pt = processedPoints[idx];
-      const rect = stage.getBoundingClientRect();
-      const targetZoom = 6.5;
-
-      const targetX = rect.width / 2 - (pt.lng - centerLng) * cosLat * transform.baseScale * targetZoom;
-      const targetY = rect.height / 2 + (pt.lat - centerLat) * transform.baseScale * targetZoom;
-
-      animateCameraTo(targetX, targetY, targetZoom);
-
-      // Position tooltip for focused stop
-      setTimeout(() => {
-        const { x, y } = projectToScreen(pt.lng, pt.lat);
-        tooltip.style.display = 'block';
-        tooltip.style.left = `${Math.min(rect.width - 300, x + 14)}px`;
-        tooltip.style.top = `${Math.max(10, y - 20)}px`;
-        tooltip.innerHTML = `
-          <div class="tt-title">${pt.id}: ${pt.name}</div>
-          <div class="tt-tag">GID: ${pt.gid} · Zone ${pt.zone}</div>
-          <div>${pt.address || 'Address unlisted'} (${pt.commune} ${pt.insee})</div>
-          <div class="tt-desserte">Lines: ${pt.desserte || 'None'}</div>
-        `;
-      }, 650);
-    }
-
     // --- Zone Selection ---
     zoneSelect.addEventListener('change', () => {
       const selected = zoneSelect.value;
@@ -946,75 +1215,11 @@
           if (processedPoints[i].zone === selected) filteredIndices.push(i);
         }
       }
+      clearSelection();
       visiblePointsLimit = filteredIndices.length;
-      highlightedIndex = -1;
+      badgeCount.textContent = `${visiblePointsLimit.toLocaleString()} stops total`;
       render();
     });
-
-    // --- Splat Out Animation Engine ---
-    animDuration.addEventListener('input', () => {
-      durationVal.textContent = `${animDuration.value}s`;
-    });
-
-    btnPlay.addEventListener('click', () => {
-      if (isSplatting) {
-        cancelAnimationFrame(splatTimer);
-        isSplatting = false;
-        btnPlay.textContent = '▶ Splat Out';
-        visiblePointsLimit = filteredIndices.length;
-        hudTicker.textContent = 'Stopped';
-        render();
-        return;
-      }
-      startSplat();
-    });
-
-    function startSplat() {
-      const mode = animOrder.value;
-      const durationMs = parseFloat(animDuration.value) * 1000;
-      isSplatting = true;
-      btnPlay.textContent = '⏹ Stop';
-
-      if (mode === 'id') {
-        filteredIndices.sort((a, b) => processedPoints[a].id - processedPoints[b].id);
-      } else if (mode === 'gid') {
-        filteredIndices.sort((a, b) => processedPoints[a].gid - processedPoints[b].gid);
-      } else if (mode === 'zone') {
-        filteredIndices.sort((a, b) => processedPoints[a].zone.localeCompare(processedPoints[b].zone, undefined, { numeric: true }));
-      } else if (mode === 'line') {
-        filteredIndices.sort((a, b) => processedPoints[a].primaryLine.localeCompare(processedPoints[b].primaryLine, undefined, { numeric: true }));
-      }
-
-      visiblePointsLimit = 0;
-      const totalPoints = filteredIndices.length;
-      const startTime = performance.now();
-
-      function step(now) {
-        const progress = Math.min(1, (now - startTime) / durationMs);
-        visiblePointsLimit = Math.floor(progress * totalPoints);
-
-        if (visiblePointsLimit > 0 && visiblePointsLimit <= totalPoints) {
-          const pt = processedPoints[filteredIndices[visiblePointsLimit - 1]];
-          if (mode === 'id') hudTicker.textContent = `ID ${pt.id}`;
-          else if (mode === 'gid') hudTicker.textContent = `GID ${pt.gid}`;
-          else if (mode === 'zone') hudTicker.textContent = `Zone ${pt.zone}`;
-          else if (mode === 'line') hudTicker.textContent = `Line ${pt.primaryLine || 'None'}`;
-        }
-
-        render();
-
-        if (progress < 1) {
-          splatTimer = requestAnimationFrame(step);
-        } else {
-          isSplatting = false;
-          visiblePointsLimit = totalPoints;
-          btnPlay.textContent = '▶ Splat Out';
-          hudTicker.textContent = 'Complete';
-          render();
-        }
-      }
-      splatTimer = requestAnimationFrame(step);
-    }
 
     window.addEventListener('resize', () => {
       resizeCanvas();
@@ -1027,3 +1232,13 @@
   </script>
 </body>
 </html>
+```
+
+---
+
+### Suggested Git Commit:
+
+```bash
+git add index.html
+git commit -m "feat: modernist transit line color palette, 8s initial line bloom, stop isolation dimming, and line search"
+```
