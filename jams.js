@@ -265,7 +265,7 @@ window.CARTOJAM_DATA = {
         ]
       }
     },
-        {
+    {
       id: "2026_11_26_lyon_tcl",
       date: "2026-11-26",
       title: "Lyon SYTRAL/TCL Transit Cartography",
@@ -363,6 +363,126 @@ window.CARTOJAM_DATA = {
             dur: "87.4s (26,415 tok)",
             color: "#8b5cf6",
             detail: "Turn 4: Modernist editorial palette (teals/rusts/ochres), auto-splat on ingest, live stop count header ticker, contextual network dimming & dual route search with colored line chips"
+          }
+        ]
+      }
+    },
+    {
+      id: "2026_12_03_lyon_json",
+      date: "2026-12-03",
+      title: "Lyon SYTRAL/TCL Transit Map & Network Explorer",
+      subtitle: "High-performance Leaflet canvas rendering across ~9.8k stops with dynamic fare-zone filtering, metadata-driven corridor search, and ESRI Dark Canvas integration",
+      path: "./2026_12_03_lyon_json/index.html",
+      thumb: "./2026_12_03_lyon_json/thumb.jpg",
+      gif: "./2026_12_03_lyon_json/preview.gif",
+      tags: [
+        "Cartography",
+        "Leaflet.js",
+        "HTML5 Canvas",
+        "Public Transit / GTFS",
+        "DataGrandLyon",
+        "Client-Side Profiling",
+        "Spatial Indexing",
+        "Dynamic Filtering"
+      ],
+      stats: {
+        human_min: 21.3,
+        ai_min: 2.5,
+        tokens: "20.8k tokens (Turns 1–5; Gemini 3.8 Flash)"
+      },
+      ai_log: {
+        dayStart: "2026-12-03T16:22:00+00:00",
+        dayEnd: "2026-12-03T17:50:00+00:00",
+        events: [
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "16:22",
+            end: "16:25",
+            dur: "3m 14s",
+            color: "#10b981",
+            detail: "Turn 1 Briefing: Spec'd single-file zero-config map prototype (`index.html` + JSON) targeting Grand Lyon open data and evaluated Simon Willison's Datasette for frontend browser data exploration."
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "16:25",
+            end: "16:26",
+            dur: "15.3s (1,715 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 1: Clarified Datasette's role as a Python/WASM backend rather than a JS map client; provided standalone Leaflet boilerplate with local `fetch()` integration and mapped out Datasette CLI / Datasette Lite alternatives."
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "16:37",
+            end: "16:42",
+            dur: "5m 21s",
+            color: "#10b981",
+            detail: "Turn 2 Review: Reported browser DOM choking under 8MB Sytral TCL Lyon transit GeoJSON (~15k stops) in Live Server, and hit sandbox/CORS limitations attempting local disk access via Datasette Lite."
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "16:42",
+            end: "16:43",
+            dur: "16.5s (4,228 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 2: Diagnosed DOM node saturation from default SVG/image markers; refactored implementation to `L.circleMarker` on HTML5 Canvas via `preferCanvas: true`, detailed Leaflet.markercluster with `chunkedLoading`, and explained WASM disk I/O constraints."
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "16:51",
+            end: "16:56",
+            dur: "5m 05s",
+            color: "#10b981",
+            detail: "Turn 3 Briefing: Targeted sytral_tcl_sytral.tclarret.json; requested client-side stream progress toasts, hover JSON inspector HUD, automated column cardinality profiling, and companion line datasets."
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "16:56",
+            end: "16:57",
+            dur: "30.3s (5,716 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 3: Implemented fetch streaming progress, latency benchmarks, rollover raw JSON HUD, in-browser property profiler (console.table), and linked DataGrandLyon polyline layer via 'desserte' joining."
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "17:13",
+            end: "17:16",
+            dur: "3m 26s",
+            color: "#10b981",
+            detail: "Turn 4 Review: Confirmed 19ms schema profile on 9,778 features; spec'd dynamic UI checkboxes to filter stops by tariff zone and color-coded CircleMarkers without UI lag."
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "17:16",
+            end: "17:17",
+            dur: "26.2s (4,021 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 4: Built dynamic zone filter panel with natural-sorted checkboxes, reactive Leaflet GeoJSON layer re-filtering, zone color palette mapping, and a structured UI inspector with PMR/accessibility status pills."
+          },
+          {
+            lane: "Human (Voice Spec & Test)",
+            actor: "Bulany",
+            start: "17:44",
+            end: "17:49",
+            dur: "4m 57s",
+            color: "#10b981",
+            detail: "Turn 5 Review: Diagnose tile rate-limiting ('API key required' across multi-tab live reloads), resolve initial zoom bounding to show full stop network, and request portfolio manifest compiler prompt."
+          },
+          {
+            lane: "Gemini 3.8 Flash",
+            actor: "Gemini 3.8 Flash",
+            start: "17:49",
+            end: "17:50",
+            dur: "35.0s (5,088 tok)",
+            color: "#8b5cf6",
+            detail: "Turn 5: Replaced CARTO tiles with keyless ESRI Dark Canvas layer; added geoJsonLayer.getBounds() auto-fit on boot; generated conversation log and manifest meta-prompt."
           }
         ]
       }

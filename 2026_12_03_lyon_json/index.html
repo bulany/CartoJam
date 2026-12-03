@@ -1,13 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <title>TCL Stops & Lines Explorer</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    * { box-sizing: border-box; }
-    body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    #map { height: 100vh; width: 100vw; background: #0f172a; }
+    * {
+      box-sizing: border-box;
+    }
+
+    body,
+    html {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #map {
+      height: 100vh;
+      width: 100vw;
+      background: #0f172a;
+    }
 
     /* Floating Header & Search */
     #search-panel {
@@ -24,6 +39,7 @@
       backdrop-filter: blur(6px);
       width: 320px;
     }
+
     .panel-title {
       font-size: 11px;
       font-weight: 700;
@@ -32,11 +48,13 @@
       color: #94a3b8;
       margin-bottom: 8px;
     }
+
     .search-row {
       display: flex;
       gap: 6px;
       align-items: center;
     }
+
     input[type="text"] {
       flex: 1;
       background: #1e293b;
@@ -47,9 +65,11 @@
       font-size: 13px;
       outline: none;
     }
+
     input[type="text"]:focus {
       border-color: #38bdf8;
     }
+
     .btn-reset {
       background: #334155;
       border: none;
@@ -59,7 +79,11 @@
       font-size: 12px;
       cursor: pointer;
     }
-    .btn-reset:hover { background: #475569; color: #fff; }
+
+    .btn-reset:hover {
+      background: #475569;
+      color: #fff;
+    }
 
     /* Line Info Badge */
     #active-line-badge {
@@ -71,7 +95,10 @@
       border-left: 5px solid #38bdf8;
       font-size: 12px;
     }
-    #active-line-badge strong { font-size: 14px; }
+
+    #active-line-badge strong {
+      font-size: 14px;
+    }
 
     /* Zone Filter Sidebar */
     #controls-panel {
@@ -84,10 +111,11 @@
       padding: 12px 14px;
       border-radius: 8px;
       border: 1px solid #334155;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       width: 220px;
       backdrop-filter: blur(4px);
     }
+
     #controls-panel h4 {
       margin: 0 0 8px 0;
       font-size: 11px;
@@ -95,6 +123,7 @@
       letter-spacing: 0.05em;
       color: #94a3b8;
     }
+
     .filter-item {
       display: flex;
       align-items: center;
@@ -103,9 +132,24 @@
       cursor: pointer;
       user-select: none;
     }
-    .filter-item input { margin-right: 6px; cursor: pointer; }
-    .zone-badge { width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
-    .filter-count { margin-left: auto; color: #64748b; font-size: 11px; }
+
+    .filter-item input {
+      margin-right: 6px;
+      cursor: pointer;
+    }
+
+    .zone-badge {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+
+    .filter-count {
+      margin-left: auto;
+      color: #64748b;
+      font-size: 11px;
+    }
 
     /* Stop Inspector Panel */
     #inspector-panel {
@@ -125,16 +169,55 @@
       backdrop-filter: blur(4px);
       font-size: 12px;
     }
-    #inspector-panel h3 { margin: 0 0 4px 0; font-size: 15px; color: #38bdf8; }
-    #inspector-panel .sub { color: #94a3b8; margin-bottom: 10px; font-size: 11px; }
-    .prop-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #1e293b; }
-    .prop-label { color: #94a3b8; }
-    .prop-val { font-weight: 500; text-align: right; }
-    .badge { padding: 1px 6px; border-radius: 4px; font-size: 10px; text-transform: uppercase; font-weight: bold; }
-    .badge-ok { background: #065f46; color: #34d399; }
-    .badge-no { background: #3f1d24; color: #f87171; }
+
+    #inspector-panel h3 {
+      margin: 0 0 4px 0;
+      font-size: 15px;
+      color: #38bdf8;
+    }
+
+    #inspector-panel .sub {
+      color: #94a3b8;
+      margin-bottom: 10px;
+      font-size: 11px;
+    }
+
+    .prop-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .prop-label {
+      color: #94a3b8;
+    }
+
+    .prop-val {
+      font-weight: 500;
+      text-align: right;
+    }
+
+    .badge {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: bold;
+    }
+
+    .badge-ok {
+      background: #065f46;
+      color: #34d399;
+    }
+
+    .badge-no {
+      background: #3f1d24;
+      color: #f87171;
+    }
   </style>
 </head>
+
 <body>
 
   <!-- Line Search and Quick Select -->
@@ -179,12 +262,48 @@
     let activeZones = new Set();
     let selectedLine = null; // null means show all
     let geoJsonLayer = null;
+    // 1. Initialize the Map
+    const map = L.map('map', {
+      preferCanvas: true
+    }).setView([45.76, 4.84], 12);
 
-    // Initialize Map
-    const map = L.map('map', { preferCanvas: true }).setView([45.76, 4.84], 12);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap, &copy; CARTO'
-    }).addTo(map);
+    // 2. Define the Base Layers
+    const baseLayers = {
+      // Option 1: ESRI Dark Canvas (No API key, highly reliable)
+      "ESRI Dark Canvas": L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+          maxZoom: 16
+        }
+      ),
+
+      // Option 2: CARTO Dark Matter (Fastly CDN, no key needed for low/medium traffic)
+      "CARTO Dark Matter": L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        {
+          subdomains: 'abcd',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>, &copy; <a href="https://carto.com/">CARTO</a>',
+          maxZoom: 20
+        }
+      ),
+
+      // Option 3: Standard OpenStreetMap (Clean direct URL, no {s} subdomain)
+      "OpenStreetMap Standard": L.tileLayer(
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors',
+          maxZoom: 19
+        }
+      )
+    };
+
+    // 3. Set the default layer visible on load
+    baseLayers["OpenStreetMap Standard"].addTo(map);
+
+    // 4. Add the Layer Control to the UI (top-right control picker)
+    L.control.layers(baseLayers, null, { collapsed: false }).addTo(map);
+
 
     // Bootstrap data
     async function init() {
@@ -226,6 +345,11 @@
 
       buildZoneControls();
       renderMap();
+
+      // Fit the view to show ALL loaded stops automatically
+      if (geoJsonLayer && geoJsonLayer.getLayers().length > 0) {
+        map.fitBounds(geoJsonLayer.getBounds(), { padding: [30, 30] });
+      }
 
       // Listen for search input
       const input = document.getElementById('line-input');
@@ -386,8 +510,8 @@
 
     function updateInspector(p) {
       if (!p) return;
-      const makePill = (val) => val 
-        ? `<span class="badge badge-ok">Yes</span>` 
+      const makePill = (val) => val
+        ? `<span class="badge badge-ok">Yes</span>`
         : `<span class="badge badge-no">No</span>`;
 
       document.getElementById('inspector-content').innerHTML = `
@@ -405,4 +529,5 @@
     init();
   </script>
 </body>
+
 </html>
