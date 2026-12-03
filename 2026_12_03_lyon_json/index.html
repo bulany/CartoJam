@@ -24,7 +24,7 @@
     }).addTo(map);
 
     // Fetch and display local JSON / GeoJSON
-    fetch('./data.json')
+    fetch('./sytral_tcl_sytral.tclarret.json')
       .then(res => res.json())
       .then(geoData => {
         const geoLayer = L.geoJSON(geoData, {
