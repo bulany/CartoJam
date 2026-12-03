@@ -2,49 +2,54 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Lyon Data Map</title>
+  <title>TCL Lyon Stops</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    body { margin: 0; font-family: sans-serif; }
+    body { margin: 0; }
     #map { height: 100vh; width: 100vw; }
   </style>
 </head>
 <body>
   <div id="map"></div>
 
-  <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // Initialize map centered roughly on Lyon
-    const map = L.map('map').setView([45.764, 4.8357], 13);
+    // 1. Force the map renderer to use Canvas instead of SVG/DOM
+    const map = L.map('map', {
+      preferCanvas: true
+    }).setView([45.76, 4.84], 12);
 
-    // Add OpenStreetMap basemap
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    // Fetch and display local JSON / GeoJSON
-    fetch('./sytral_tcl_sytral.tclarret.json')
+    fetch('sytral_tcl_sytral.tclarret.json')
       .then(res => res.json())
       .then(geoData => {
         const geoLayer = L.geoJSON(geoData, {
-          style: {
-            color: '#e63946',
-            weight: 3,
-            opacity: 0.8
+          // 2. Render as circle markers instead of pin image icons
+          pointToLayer: (feature, latlng) => {
+            return L.circleMarker(latlng, {
+              radius: 4,
+              fillColor: '#e63946',
+              color: '#ffffff',
+              weight: 1,
+              opacity: 0.9,
+              fillOpacity: 0.7
+            });
           },
           onEachFeature: (feature, layer) => {
-            if (feature.properties) {
-              // Shows popup when clicking on a network line/node
-              layer.bindPopup(`<pre>${JSON.stringify(feature.properties, null, 2)}</pre>`);
-            }
+            const props = feature.properties || {};
+            // Display stop name and town in the popup
+            const title = props.nom || props.nom_arret || props.libelle || 'Stop';
+            const commune = props.commune || '';
+            layer.bindPopup(`<strong>${title}</strong><br/>${commune}`);
           }
         }).addTo(map);
 
-        // Auto-zoom to fit the bounds of the Lyon heating dataset
         map.fitBounds(geoLayer.getBounds());
       })
-      .catch(err => console.error("Could not load data:", err));
+      .catch(err => console.error("Error loading GeoJSON:", err));
   </script>
 </body>
 </html>
