@@ -2,66 +2,161 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>TCL Stops Inspector</title>
+  <title>TCL Stops Explorer</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; }
-    body, html { margin: 0; padding: 0; height: 100%; font-family: monospace; }
-    #map { height: 100vh; width: 100vw; }
+    body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #map { height: 100vh; width: 100vw; background: #0f172a; }
 
-    /* Floating Status & Benchmark Banner */
+    /* Floating Status & Summary */
     #status-card {
       position: absolute;
       top: 15px;
       left: 60px;
       z-index: 1000;
-      background: rgba(17, 24, 39, 0.92);
-      color: #f3f4f6;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
       padding: 10px 16px;
       border-radius: 8px;
       font-size: 13px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      border: 1px solid #334155;
+      backdrop-filter: blur(4px);
     }
 
-    /* Floating Raw JSON Inspector panel */
+    /* Zone Filter Panel */
+    #controls-panel {
+      position: absolute;
+      top: 75px;
+      left: 60px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.92);
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      width: 260px;
+      backdrop-filter: blur(4px);
+    }
+    #controls-panel h4 {
+      margin: 0 0 10px 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+    }
+    .filter-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .filter-item input {
+      margin-right: 8px;
+      cursor: pointer;
+    }
+    .zone-badge {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .filter-count {
+      margin-left: auto;
+      color: #64748b;
+      font-size: 11px;
+    }
+    .btn-toggle {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-toggle:hover { background: #334155; }
+
+    /* Stop Inspector Panel */
     #inspector-panel {
       position: absolute;
       bottom: 20px;
       right: 20px;
-      width: 380px;
-      max-height: 55vh;
+      width: 360px;
+      max-height: 60vh;
       overflow-y: auto;
       z-index: 1000;
       background: rgba(15, 23, 42, 0.95);
-      color: #38bdf8;
+      color: #e2e8f0;
       border: 1px solid #334155;
       border-radius: 8px;
-      padding: 14px;
+      padding: 16px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      font-size: 11px;
-      line-height: 1.4;
-    }
-    #inspector-panel h4 {
-      margin: 0 0 8px 0;
-      color: #f8fafc;
+      backdrop-filter: blur(4px);
       font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      border-bottom: 1px solid #334155;
-      padding-bottom: 4px;
     }
-    pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
+    #inspector-panel h3 {
+      margin: 0 0 4px 0;
+      font-size: 16px;
+      color: #38bdf8;
+    }
+    #inspector-panel .sub {
+      color: #94a3b8;
+      margin-bottom: 12px;
+      font-size: 11px;
+    }
+    .prop-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      border-bottom: 1px solid #1e293b;
+    }
+    .prop-label { color: #94a3b8; }
+    .prop-val { font-weight: 500; text-align: right; }
+    .badge {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: bold;
+    }
+    .badge-ok { background: #065f46; color: #34d399; }
+    .badge-no { background: #3f1d24; color: #f87171; }
+    pre {
+      margin-top: 10px;
+      padding: 8px;
+      background: #090d16;
+      border-radius: 4px;
+      color: #93c5fd;
+      font-size: 10px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
   </style>
 </head>
 <body>
 
   <div id="status-card">Connecting to dataset...</div>
-  
+
+  <div id="controls-panel">
+    <h4>Filter by Zone</h4>
+    <div id="zone-checkboxes"></div>
+    <div style="display: flex; gap: 6px;">
+      <button class="btn-toggle" onclick="toggleAllZones(true)">Select All</button>
+      <button class="btn-toggle" onclick="toggleAllZones(false)">Clear All</button>
+    </div>
+  </div>
+
   <div id="inspector-panel">
-    <h4>Raw Feature Properties</h4>
-    <div id="inspector-body" style="color: #94a3b8;">Hover over any stop dot to inspect raw JSON...</div>
+    <h3>Stop Inspector</h3>
+    <div class="sub">Hover over any point on the map</div>
+    <div id="inspector-content" style="color: #64748b;">No stop selected.</div>
   </div>
 
   <div id="map"></div>
@@ -69,147 +164,180 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const statusCard = document.getElementById('status-card');
-    const inspectorBody = document.getElementById('inspector-body');
+    const inspectorContent = document.getElementById('inspector-content');
+    const zoneContainer = document.getElementById('zone-checkboxes');
 
-    // 1. Initialise Leaflet with preferCanvas for 60fps performance
+    // Distinct palette for up to 8 zones
+    const ZONE_COLORS = {
+      '1': '#38bdf8', // Light Blue
+      '2': '#a855f7', // Purple
+      '3': '#f43f5e', // Rose
+      '4': '#10b981', // Emerald
+      '5': '#f59e0b', // Amber
+      '6': '#6366f1', // Indigo
+      'null': '#94a3b8' // Slate for missing zones
+    };
+
+    let allFeatures = [];
+    let geoJsonLayer = null;
+    let activeZones = new Set();
+
+    // 1. Map Initialization
     const map = L.map('map', {
       preferCanvas: true
     }).setView([45.76, 4.84], 12);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors'
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap, &copy; CARTO'
     }).addTo(map);
 
-    // 2. Automated field scanner & profiler
-    function analyzeProperties(features) {
-      console.time('Analysis Complete');
-      const stats = {};
-      const total = features.length;
-
-      // Scan every feature
-      features.forEach(f => {
-        const props = f.properties || {};
-        for (const [key, value] of Object.entries(props)) {
-          if (!stats[key]) {
-            stats[key] = { nullCount: 0, distinctValues: new Map() };
-          }
-          if (value === null || value === undefined || value === '') {
-            stats[key].nullCount++;
-          } else {
-            const count = stats[key].distinctValues.get(value) || 0;
-            stats[key].distinctValues.set(value, count + 1);
-          }
-        }
-      });
-
-      console.group('%c Automated Dataset Analysis (SYTRAL TCL Arrêts)', 'color: #38bdf8; font-weight: bold; font-size: 13px;');
-      console.log(`Total Features Analyzed: ${total}`);
-
-      const summaryTable = [];
-      for (const [propName, data] of Object.entries(stats)) {
-        const uniqueCount = data.distinctValues.size;
-        summaryTable.push({
-          'Property': propName,
-          'Distinct Values': uniqueCount,
-          'Empty / Nulls': data.nullCount,
-          'Card / Type': uniqueCount < 20 ? 'Category / Enum' : (uniqueCount === total ? 'Likely ID' : 'Text/Val')
-        });
-
-        // Print breakdown for categorical fields (like zones, type, etc.)
-        if (uniqueCount <= 12 && uniqueCount > 1) {
-          console.groupCollapsed(`Value distribution for "${propName}":`);
-          console.table(Array.from(data.distinctValues.entries()).map(([k, v]) => ({ value: k, occurrences: v })));
-          console.groupEnd();
-        }
-      }
-
-      console.table(summaryTable);
-      console.groupEnd();
-      console.timeEnd('Analysis Complete');
-    }
-
-    // 3. Download tracking & stage pipeline
+    // 2. Fetch and initialize
     async function loadDataset() {
       const startTime = performance.now();
       statusCard.innerText = 'Downloading sytral_tcl_sytral.tclarret.json...';
 
-      const response = await fetch('sytral_tcl_sytral.tclarret.json');
-      const contentLength = response.headers.get('content-length');
-      
-      let geoData;
-      if (contentLength && response.body) {
-        // Stream bytes to give download feedback if supported
-        const reader = response.body.getReader();
-        let receivedLength = 0;
-        const totalLength = parseInt(contentLength, 10);
-        const chunks = [];
+      const res = await fetch('sytral_tcl_sytral.tclarret.json');
+      const data = await res.json();
+      allFeatures = data.features || [];
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          receivedLength += value.length;
-          const mb = (receivedLength / (1024 * 1024)).toFixed(1);
-          statusCard.innerText = `Downloading: ${mb} MB (${Math.round((receivedLength / totalLength) * 100)}%)`;
-        }
+      const loadTime = (performance.now() - startTime).toFixed(0);
+      statusCard.innerText = `Loaded ${allFeatures.length.toLocaleString()} stops in ${loadTime}ms.`;
 
-        const allChunks = new Uint8Array(receivedLength);
-        let position = 0;
-        for (const chunk of chunks) {
-          allChunks.set(chunk, position);
-          position += chunk.length;
-        }
-        geoData = JSON.parse(new TextDecoder("utf-8").decode(allChunks));
-      } else {
-        // Fallback standard parse
-        geoData = await response.json();
+      buildZoneControls();
+      renderFilteredLayer();
+    }
+
+    // 3. Inspect zones and create filter checkboxes dynamically
+    function buildZoneControls() {
+      const zoneCounts = {};
+
+      allFeatures.forEach(f => {
+        const z = f.properties?.zone || 'null';
+        zoneCounts[z] = (zoneCounts[z] || 0) + 1;
+      });
+
+      // Default: activate all zones found
+      activeZones = new Set(Object.keys(zoneCounts));
+
+      // Sort zones naturally (1, 2, 3...)
+      const sortedZones = Object.keys(zoneCounts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      zoneContainer.innerHTML = '';
+      sortedZones.forEach(zoneKey => {
+        const color = ZONE_COLORS[zoneKey] || '#94a3b8';
+        const labelText = zoneKey === 'null' ? 'Undefined Zone' : `Zone ${zoneKey}`;
+
+        const row = document.createElement('label');
+        row.className = 'filter-item';
+        row.innerHTML = `
+          <input type="checkbox" value="${zoneKey}" checked />
+          <span class="zone-badge" style="background-color: ${color}"></span>
+          <span>${labelText}</span>
+          <span class="filter-count">${zoneCounts[zoneKey].toLocaleString()}</span>
+        `;
+
+        const checkbox = row.querySelector('input');
+        checkbox.addEventListener('change', (e) => {
+          if (e.target.checked) {
+            activeZones.add(zoneKey);
+          } else {
+            activeZones.delete(zoneKey);
+          }
+          renderFilteredLayer();
+        });
+
+        zoneContainer.appendChild(row);
+      });
+    }
+
+    // 4. Render or Re-filter GeoJSON
+    function renderFilteredLayer() {
+      if (geoJsonLayer) {
+        map.removeLayer(geoJsonLayer);
       }
 
-      const fetchTime = (performance.now() - startTime).toFixed(0);
-      statusCard.innerText = `Loaded ${(geoData.features || []).length} features in ${fetchTime}ms. Rendering canvas...`;
-
-      // 4. Render markers & rollover inspection
-      requestAnimationFrame(() => {
-        const renderStart = performance.now();
-        const features = geoData.features || [];
-
-        const geoLayer = L.geoJSON(geoData, {
+      geoJsonLayer = L.geoJSON(
+        { type: "FeatureCollection", features: allFeatures },
+        {
+          filter: (feature) => {
+            const z = feature.properties?.zone || 'null';
+            return activeZones.has(z);
+          },
           pointToLayer: (feature, latlng) => {
+            const z = feature.properties?.zone || 'null';
+            const color = ZONE_COLORS[z] || '#94a3b8';
             return L.circleMarker(latlng, {
               radius: 4,
-              fillColor: '#38bdf8',
-              color: '#0369a1',
-              weight: 1,
-              opacity: 0.8,
-              fillOpacity: 0.6
+              fillColor: color,
+              color: '#000',
+              weight: 0.5,
+              opacity: 0.9,
+              fillOpacity: 0.75
             });
           },
           onEachFeature: (feature, layer) => {
-            // Hover event: Dump raw JSON properties into the inspector panel
-            layer.on('mouseover', (e) => {
-              layer.setStyle({ fillColor: '#f43f5e', radius: 7, fillOpacity: 0.95 });
-              inspectorBody.innerHTML = `<pre>${JSON.stringify(feature.properties, null, 2)}</pre>`;
+            layer.on('mouseover', () => {
+              layer.setStyle({ radius: 8, fillOpacity: 1, weight: 2, color: '#ffffff' });
+              updateInspector(feature.properties);
             });
-
             layer.on('mouseout', () => {
-              layer.setStyle({ fillColor: '#38bdf8', radius: 4, fillOpacity: 0.6 });
+              const z = feature.properties?.zone || 'null';
+              layer.setStyle({
+                radius: 4,
+                fillColor: ZONE_COLORS[z] || '#94a3b8',
+                color: '#000',
+                weight: 0.5,
+                fillOpacity: 0.75
+              });
             });
           }
-        }).addTo(map);
+        }
+      ).addTo(map);
 
-        map.fitBounds(geoLayer.getBounds());
+      // Update badge summary
+      const visibleCount = geoJsonLayer.getLayers().length;
+      statusCard.innerHTML = `Showing <strong>${visibleCount.toLocaleString()}</strong> of ${allFeatures.length.toLocaleString()} stops`;
+    }
 
-        const renderTime = (performance.now() - renderStart).toFixed(0);
-        statusCard.innerHTML = `✓ <strong>${features.length.toLocaleString()} stops</strong> | Download: ${fetchTime}ms | Render: ${renderTime}ms <br/><span style="opacity: 0.7; font-size: 11px;">(Open Developer Console F12 for automated dataset stats)</span>`;
+    // 5. Populate inspector panel with structured stop info
+    function updateInspector(p) {
+      if (!p) return;
 
-        // Run browser data analysis in background
-        analyzeProperties(features);
+      const makePill = (val) => val 
+        ? `<span class="badge badge-ok">Yes</span>` 
+        : `<span class="badge badge-no">No</span>`;
+
+      inspectorContent.innerHTML = `
+        <div style="font-size: 15px; font-weight: bold; color: #fff; margin-bottom: 2px;">${p.nom || 'Unnamed Stop'}</div>
+        <div class="sub">${p.commune || ''} ${p.insee ? `(${p.insee})` : ''} — ${p.adresse || 'No address'}</div>
+
+        <div class="prop-row"><span class="prop-label">Zone</span><span class="prop-val">${p.zone || 'None'}</span></div>
+        <div class="prop-row"><span class="prop-label">Serving Lines</span><span class="prop-val" style="color: #38bdf8;">${p.desserte || 'None'}</span></div>
+        <div class="prop-row"><span class="prop-label">Wheelchair (PMR)</span><span class="prop-val">${makePill(p.pmr)}</span></div>
+        <div class="prop-row"><span class="prop-label">Elevator</span><span class="prop-val">${makePill(p.ascenseur)}</span></div>
+        <div class="prop-row"><span class="prop-label">Escalator</span><span class="prop-val">${makePill(p.escalator)}</span></div>
+        <div class="prop-row"><span class="prop-label">ID / GID</span><span class="prop-val">${p.id} / ${p.gid}</span></div>
+
+        <details style="margin-top: 10px; cursor: pointer;">
+          <summary style="color: #64748b; font-size: 11px;">View Raw JSON</summary>
+          <pre>${JSON.stringify(p, null, 2)}</pre>
+        </details>
+      `;
+    }
+
+    // Toggle all helper
+    function toggleAllZones(enable) {
+      document.querySelectorAll('#zone-checkboxes input').forEach(cb => {
+        cb.checked = enable;
+        if (enable) activeZones.add(cb.value);
       });
+      if (!enable) activeZones.clear();
+      renderFilteredLayer();
     }
 
     loadDataset().catch(err => {
       console.error(err);
-      statusCard.innerText = 'Failed to load dataset: ' + err.message;
+      statusCard.innerText = 'Error loading data: ' + err.message;
     });
   </script>
 </body>
