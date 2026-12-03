@@ -1,20 +1,77 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>TCL Lyon Stops</title>
+  <meta charset="UTF-8" />
+  <title>TCL Stops Inspector</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    body { margin: 0; }
+    * { box-sizing: border-box; }
+    body, html { margin: 0; padding: 0; height: 100%; font-family: monospace; }
     #map { height: 100vh; width: 100vw; }
+
+    /* Floating Status & Benchmark Banner */
+    #status-card {
+      position: absolute;
+      top: 15px;
+      left: 60px;
+      z-index: 1000;
+      background: rgba(17, 24, 39, 0.92);
+      color: #f3f4f6;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+    }
+
+    /* Floating Raw JSON Inspector panel */
+    #inspector-panel {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      width: 380px;
+      max-height: 55vh;
+      overflow-y: auto;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.95);
+      color: #38bdf8;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    #inspector-panel h4 {
+      margin: 0 0 8px 0;
+      color: #f8fafc;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 4px;
+    }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
   </style>
 </head>
 <body>
+
+  <div id="status-card">Connecting to dataset...</div>
+  
+  <div id="inspector-panel">
+    <h4>Raw Feature Properties</h4>
+    <div id="inspector-body" style="color: #94a3b8;">Hover over any stop dot to inspect raw JSON...</div>
+  </div>
+
   <div id="map"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // 1. Force the map renderer to use Canvas instead of SVG/DOM
+    const statusCard = document.getElementById('status-card');
+    const inspectorBody = document.getElementById('inspector-body');
+
+    // 1. Initialise Leaflet with preferCanvas for 60fps performance
     const map = L.map('map', {
       preferCanvas: true
     }).setView([45.76, 4.84], 12);
@@ -23,33 +80,137 @@
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    fetch('sytral_tcl_sytral.tclarret.json')
-      .then(res => res.json())
-      .then(geoData => {
+    // 2. Automated field scanner & profiler
+    function analyzeProperties(features) {
+      console.time('Analysis Complete');
+      const stats = {};
+      const total = features.length;
+
+      // Scan every feature
+      features.forEach(f => {
+        const props = f.properties || {};
+        for (const [key, value] of Object.entries(props)) {
+          if (!stats[key]) {
+            stats[key] = { nullCount: 0, distinctValues: new Map() };
+          }
+          if (value === null || value === undefined || value === '') {
+            stats[key].nullCount++;
+          } else {
+            const count = stats[key].distinctValues.get(value) || 0;
+            stats[key].distinctValues.set(value, count + 1);
+          }
+        }
+      });
+
+      console.group('%c Automated Dataset Analysis (SYTRAL TCL Arrêts)', 'color: #38bdf8; font-weight: bold; font-size: 13px;');
+      console.log(`Total Features Analyzed: ${total}`);
+
+      const summaryTable = [];
+      for (const [propName, data] of Object.entries(stats)) {
+        const uniqueCount = data.distinctValues.size;
+        summaryTable.push({
+          'Property': propName,
+          'Distinct Values': uniqueCount,
+          'Empty / Nulls': data.nullCount,
+          'Card / Type': uniqueCount < 20 ? 'Category / Enum' : (uniqueCount === total ? 'Likely ID' : 'Text/Val')
+        });
+
+        // Print breakdown for categorical fields (like zones, type, etc.)
+        if (uniqueCount <= 12 && uniqueCount > 1) {
+          console.groupCollapsed(`Value distribution for "${propName}":`);
+          console.table(Array.from(data.distinctValues.entries()).map(([k, v]) => ({ value: k, occurrences: v })));
+          console.groupEnd();
+        }
+      }
+
+      console.table(summaryTable);
+      console.groupEnd();
+      console.timeEnd('Analysis Complete');
+    }
+
+    // 3. Download tracking & stage pipeline
+    async function loadDataset() {
+      const startTime = performance.now();
+      statusCard.innerText = 'Downloading sytral_tcl_sytral.tclarret.json...';
+
+      const response = await fetch('sytral_tcl_sytral.tclarret.json');
+      const contentLength = response.headers.get('content-length');
+      
+      let geoData;
+      if (contentLength && response.body) {
+        // Stream bytes to give download feedback if supported
+        const reader = response.body.getReader();
+        let receivedLength = 0;
+        const totalLength = parseInt(contentLength, 10);
+        const chunks = [];
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          receivedLength += value.length;
+          const mb = (receivedLength / (1024 * 1024)).toFixed(1);
+          statusCard.innerText = `Downloading: ${mb} MB (${Math.round((receivedLength / totalLength) * 100)}%)`;
+        }
+
+        const allChunks = new Uint8Array(receivedLength);
+        let position = 0;
+        for (const chunk of chunks) {
+          allChunks.set(chunk, position);
+          position += chunk.length;
+        }
+        geoData = JSON.parse(new TextDecoder("utf-8").decode(allChunks));
+      } else {
+        // Fallback standard parse
+        geoData = await response.json();
+      }
+
+      const fetchTime = (performance.now() - startTime).toFixed(0);
+      statusCard.innerText = `Loaded ${(geoData.features || []).length} features in ${fetchTime}ms. Rendering canvas...`;
+
+      // 4. Render markers & rollover inspection
+      requestAnimationFrame(() => {
+        const renderStart = performance.now();
+        const features = geoData.features || [];
+
         const geoLayer = L.geoJSON(geoData, {
-          // 2. Render as circle markers instead of pin image icons
           pointToLayer: (feature, latlng) => {
             return L.circleMarker(latlng, {
               radius: 4,
-              fillColor: '#e63946',
-              color: '#ffffff',
+              fillColor: '#38bdf8',
+              color: '#0369a1',
               weight: 1,
-              opacity: 0.9,
-              fillOpacity: 0.7
+              opacity: 0.8,
+              fillOpacity: 0.6
             });
           },
           onEachFeature: (feature, layer) => {
-            const props = feature.properties || {};
-            // Display stop name and town in the popup
-            const title = props.nom || props.nom_arret || props.libelle || 'Stop';
-            const commune = props.commune || '';
-            layer.bindPopup(`<strong>${title}</strong><br/>${commune}`);
+            // Hover event: Dump raw JSON properties into the inspector panel
+            layer.on('mouseover', (e) => {
+              layer.setStyle({ fillColor: '#f43f5e', radius: 7, fillOpacity: 0.95 });
+              inspectorBody.innerHTML = `<pre>${JSON.stringify(feature.properties, null, 2)}</pre>`;
+            });
+
+            layer.on('mouseout', () => {
+              layer.setStyle({ fillColor: '#38bdf8', radius: 4, fillOpacity: 0.6 });
+            });
           }
         }).addTo(map);
 
         map.fitBounds(geoLayer.getBounds());
-      })
-      .catch(err => console.error("Error loading GeoJSON:", err));
+
+        const renderTime = (performance.now() - renderStart).toFixed(0);
+        statusCard.innerHTML = `✓ <strong>${features.length.toLocaleString()} stops</strong> | Download: ${fetchTime}ms | Render: ${renderTime}ms <br/><span style="opacity: 0.7; font-size: 11px;">(Open Developer Console F12 for automated dataset stats)</span>`;
+
+        // Run browser data analysis in background
+        analyzeProperties(features);
+      });
+    }
+
+    loadDataset().catch(err => {
+      console.error(err);
+      statusCard.innerText = 'Failed to load dataset: ' + err.message;
+    });
   </script>
 </body>
 </html>
