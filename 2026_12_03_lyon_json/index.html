@@ -2,47 +2,95 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>TCL Stops Explorer</title>
+  <title>TCL Stops & Lines Explorer</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; }
     body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     #map { height: 100vh; width: 100vw; background: #0f172a; }
 
-    /* Floating Status & Summary */
-    #status-card {
+    /* Floating Header & Search */
+    #search-panel {
       position: absolute;
       top: 15px;
       left: 60px;
       z-index: 1000;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.94);
       color: #f8fafc;
-      padding: 10px 16px;
+      padding: 12px 16px;
       border-radius: 8px;
-      font-size: 13px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
       border: 1px solid #334155;
-      backdrop-filter: blur(4px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(6px);
+      width: 320px;
     }
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .search-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: #38bdf8;
+    }
+    .btn-reset {
+      background: #334155;
+      border: none;
+      color: #cbd5e1;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-reset:hover { background: #475569; color: #fff; }
 
-    /* Zone Filter Panel */
+    /* Line Info Badge */
+    #active-line-badge {
+      display: none;
+      margin-top: 10px;
+      padding: 8px;
+      background: #1e293b;
+      border-radius: 6px;
+      border-left: 5px solid #38bdf8;
+      font-size: 12px;
+    }
+    #active-line-badge strong { font-size: 14px; }
+
+    /* Zone Filter Sidebar */
     #controls-panel {
       position: absolute;
-      top: 75px;
+      top: 130px;
       left: 60px;
       z-index: 1000;
       background: rgba(15, 23, 42, 0.92);
       color: #e2e8f0;
-      padding: 14px;
+      padding: 12px 14px;
       border-radius: 8px;
       border: 1px solid #334155;
       box-shadow: 0 4px 16px rgba(0,0,0,0.4);
-      width: 260px;
+      width: 220px;
       backdrop-filter: blur(4px);
     }
     #controls-panel h4 {
-      margin: 0 0 10px 0;
-      font-size: 13px;
+      margin: 0 0 8px 0;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: #94a3b8;
@@ -50,165 +98,149 @@
     .filter-item {
       display: flex;
       align-items: center;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       font-size: 12px;
       cursor: pointer;
       user-select: none;
     }
-    .filter-item input {
-      margin-right: 8px;
-      cursor: pointer;
-    }
-    .zone-badge {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      margin-right: 6px;
-    }
-    .filter-count {
-      margin-left: auto;
-      color: #64748b;
-      font-size: 11px;
-    }
-    .btn-toggle {
-      background: #1e293b;
-      border: 1px solid #475569;
-      color: #cbd5e1;
-      padding: 4px 8px;
-      border-radius: 4px;
-      font-size: 11px;
-      cursor: pointer;
-      margin-top: 8px;
-    }
-    .btn-toggle:hover { background: #334155; }
+    .filter-item input { margin-right: 6px; cursor: pointer; }
+    .zone-badge { width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .filter-count { margin-left: auto; color: #64748b; font-size: 11px; }
 
     /* Stop Inspector Panel */
     #inspector-panel {
       position: absolute;
       bottom: 20px;
       right: 20px;
-      width: 360px;
-      max-height: 60vh;
+      width: 340px;
+      max-height: 55vh;
       overflow-y: auto;
       z-index: 1000;
       background: rgba(15, 23, 42, 0.95);
       color: #e2e8f0;
       border: 1px solid #334155;
       border-radius: 8px;
-      padding: 16px;
+      padding: 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
       backdrop-filter: blur(4px);
       font-size: 12px;
     }
-    #inspector-panel h3 {
-      margin: 0 0 4px 0;
-      font-size: 16px;
-      color: #38bdf8;
-    }
-    #inspector-panel .sub {
-      color: #94a3b8;
-      margin-bottom: 12px;
-      font-size: 11px;
-    }
-    .prop-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 3px 0;
-      border-bottom: 1px solid #1e293b;
-    }
+    #inspector-panel h3 { margin: 0 0 4px 0; font-size: 15px; color: #38bdf8; }
+    #inspector-panel .sub { color: #94a3b8; margin-bottom: 10px; font-size: 11px; }
+    .prop-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #1e293b; }
     .prop-label { color: #94a3b8; }
     .prop-val { font-weight: 500; text-align: right; }
-    .badge {
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: 10px;
-      text-transform: uppercase;
-      font-weight: bold;
-    }
+    .badge { padding: 1px 6px; border-radius: 4px; font-size: 10px; text-transform: uppercase; font-weight: bold; }
     .badge-ok { background: #065f46; color: #34d399; }
     .badge-no { background: #3f1d24; color: #f87171; }
-    pre {
-      margin-top: 10px;
-      padding: 8px;
-      background: #090d16;
-      border-radius: 4px;
-      color: #93c5fd;
-      font-size: 10px;
-      max-height: 120px;
-      overflow-y: auto;
-    }
   </style>
 </head>
 <body>
 
-  <div id="status-card">Connecting to dataset...</div>
-
-  <div id="controls-panel">
-    <h4>Filter by Zone</h4>
-    <div id="zone-checkboxes"></div>
-    <div style="display: flex; gap: 6px;">
-      <button class="btn-toggle" onclick="toggleAllZones(true)">Select All</button>
-      <button class="btn-toggle" onclick="toggleAllZones(false)">Clear All</button>
+  <!-- Line Search and Quick Select -->
+  <div id="search-panel">
+    <div class="panel-title">TCL Bus Line Search</div>
+    <div class="search-row">
+      <input type="text" id="line-input" list="lines-list" placeholder="e.g. 32, C1, A32, 52..." />
+      <datalist id="lines-list"></datalist>
+      <button class="btn-reset" onclick="resetLineFilter()">Clear</button>
+    </div>
+    <div id="active-line-badge">
+      <strong id="badge-line-name"></strong> <span id="badge-terminals" style="color:#94a3b8;"></span>
+      <div id="badge-count" style="margin-top: 4px; font-size: 11px;"></div>
     </div>
   </div>
 
+  <!-- Zone Filter Panel -->
+  <div id="controls-panel">
+    <h4>Zones</h4>
+    <div id="zone-checkboxes"></div>
+  </div>
+
+  <!-- Stop Inspector Panel -->
   <div id="inspector-panel">
     <h3>Stop Inspector</h3>
     <div class="sub">Hover over any point on the map</div>
-    <div id="inspector-content" style="color: #64748b;">No stop selected.</div>
+    <div id="inspector-content" style="color: #64748b;">No stop hovered.</div>
   </div>
 
   <div id="map"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const statusCard = document.getElementById('status-card');
-    const inspectorContent = document.getElementById('inspector-content');
-    const zoneContainer = document.getElementById('zone-checkboxes');
-
-    // Distinct palette for up to 8 zones
     const ZONE_COLORS = {
-      '1': '#38bdf8', // Light Blue
-      '2': '#a855f7', // Purple
-      '3': '#f43f5e', // Rose
-      '4': '#10b981', // Emerald
-      '5': '#f59e0b', // Amber
-      '6': '#6366f1', // Indigo
-      'null': '#94a3b8' // Slate for missing zones
+      '1': '#38bdf8', '2': '#a855f7', '3': '#f43f5e',
+      '4': '#10b981', '5': '#f59e0b', '6': '#6366f1',
+      'null': '#94a3b8'
     };
 
     let allFeatures = [];
-    let geoJsonLayer = null;
+    let linesMap = new Map(); // Maps line string ('32') to line metadata
     let activeZones = new Set();
+    let selectedLine = null; // null means show all
+    let geoJsonLayer = null;
 
-    // 1. Map Initialization
-    const map = L.map('map', {
-      preferCanvas: true
-    }).setView([45.76, 4.84], 12);
-
+    // Initialize Map
+    const map = L.map('map', { preferCanvas: true }).setView([45.76, 4.84], 12);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; OpenStreetMap, &copy; CARTO'
     }).addTo(map);
 
-    // 2. Fetch and initialize
-    async function loadDataset() {
-      const startTime = performance.now();
-      statusCard.innerText = 'Downloading sytral_tcl_sytral.tclarret.json...';
+    // Bootstrap data
+    async function init() {
+      // 1. Fetch both datasets in parallel
+      const [stopsRes, linesRes] = await Promise.all([
+        fetch('sytral_tcl_sytral.tclarret.json'),
+        fetch('lignes-bus-reseau-transports-commun-lyonnais-v2.json')
+      ]);
 
-      const res = await fetch('sytral_tcl_sytral.tclarret.json');
-      const data = await res.json();
-      allFeatures = data.features || [];
+      const stopsData = await stopsRes.json();
+      const linesData = await linesRes.json();
 
-      const loadTime = (performance.now() - startTime).toFixed(0);
-      statusCard.innerText = `Loaded ${allFeatures.length.toLocaleString()} stops in ${loadTime}ms.`;
+      allFeatures = stopsData.features || [];
+
+      // 2. Index lines and build autocomplete datalist
+      const datalist = document.getElementById('lines-list');
+      (linesData.values || []).forEach(item => {
+        const lineKey = (item.ligne || '').trim();
+        if (!lineKey) return;
+
+        if (!linesMap.has(lineKey)) {
+          // Normalize hex color (prefix # if missing)
+          let hex = item.couleur_hex ? item.couleur_hex.trim() : null;
+          if (hex && !hex.startsWith('#')) hex = '#' + hex;
+
+          linesMap.set(lineKey, {
+            name: lineKey,
+            color: hex || '#38bdf8',
+            origin: item.nom_origine || '',
+            destination: item.nom_destination || '',
+            traceName: item.nom_trace || ''
+          });
+
+          const opt = document.createElement('option');
+          opt.value = lineKey;
+          datalist.appendChild(opt);
+        }
+      });
 
       buildZoneControls();
-      renderFilteredLayer();
+      renderMap();
+
+      // Listen for search input
+      const input = document.getElementById('line-input');
+      input.addEventListener('input', (e) => {
+        const val = e.target.value.trim().toUpperCase();
+        if (linesMap.has(val)) {
+          selectLine(val);
+        } else if (val === '') {
+          resetLineFilter();
+        }
+      });
     }
 
-    // 3. Inspect zones and create filter checkboxes dynamically
     function buildZoneControls() {
+      const zoneContainer = document.getElementById('zone-checkboxes');
       const zoneCounts = {};
 
       allFeatures.forEach(f => {
@@ -216,129 +248,161 @@
         zoneCounts[z] = (zoneCounts[z] || 0) + 1;
       });
 
-      // Default: activate all zones found
       activeZones = new Set(Object.keys(zoneCounts));
-
-      // Sort zones naturally (1, 2, 3...)
-      const sortedZones = Object.keys(zoneCounts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const sorted = Object.keys(zoneCounts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
       zoneContainer.innerHTML = '';
-      sortedZones.forEach(zoneKey => {
-        const color = ZONE_COLORS[zoneKey] || '#94a3b8';
-        const labelText = zoneKey === 'null' ? 'Undefined Zone' : `Zone ${zoneKey}`;
-
+      sorted.forEach(z => {
+        const color = ZONE_COLORS[z] || '#94a3b8';
+        const label = z === 'null' ? 'None' : `Zone ${z}`;
         const row = document.createElement('label');
         row.className = 'filter-item';
         row.innerHTML = `
-          <input type="checkbox" value="${zoneKey}" checked />
-          <span class="zone-badge" style="background-color: ${color}"></span>
-          <span>${labelText}</span>
-          <span class="filter-count">${zoneCounts[zoneKey].toLocaleString()}</span>
+          <input type="checkbox" value="${z}" checked />
+          <span class="zone-badge" style="background:${color}"></span>
+          <span>${label}</span>
+          <span class="filter-count">${zoneCounts[z]}</span>
         `;
-
-        const checkbox = row.querySelector('input');
-        checkbox.addEventListener('change', (e) => {
-          if (e.target.checked) {
-            activeZones.add(zoneKey);
-          } else {
-            activeZones.delete(zoneKey);
-          }
-          renderFilteredLayer();
+        row.querySelector('input').addEventListener('change', (e) => {
+          if (e.target.checked) activeZones.add(z);
+          else activeZones.delete(z);
+          renderMap();
         });
-
         zoneContainer.appendChild(row);
       });
     }
 
-    // 4. Render or Re-filter GeoJSON
-    function renderFilteredLayer() {
-      if (geoJsonLayer) {
-        map.removeLayer(geoJsonLayer);
-      }
+    // Helper: checks if a stop serves the line
+    function stopServesLine(desserteStr, line) {
+      if (!desserteStr || !line) return false;
+      // desserte format is comma-separated "LINE:DIR", e.g. "32:A,32:R,C1:A"
+      const entries = desserteStr.split(',').map(s => s.trim().split(':')[0].toUpperCase());
+      return entries.includes(line.toUpperCase());
+    }
+
+    function renderMap() {
+      if (geoJsonLayer) map.removeLayer(geoJsonLayer);
+
+      const matchedLatLngs = [];
 
       geoJsonLayer = L.geoJSON(
         { type: "FeatureCollection", features: allFeatures },
         {
-          filter: (feature) => {
-            const z = feature.properties?.zone || 'null';
+          filter: (f) => {
+            const z = f.properties?.zone || 'null';
             return activeZones.has(z);
           },
-          pointToLayer: (feature, latlng) => {
-            const z = feature.properties?.zone || 'null';
-            const color = ZONE_COLORS[z] || '#94a3b8';
+          pointToLayer: (f, latlng) => {
+            const z = f.properties?.zone || 'null';
+            const defaultColor = ZONE_COLORS[z] || '#94a3b8';
+
+            let fillColor = defaultColor;
+            let radius = 3.5;
+            let fillOpacity = 0.7;
+            let weight = 0.5;
+            let strokeColor = '#000';
+
+            // If a line is selected, dim unrelated stops & highlight line stops
+            if (selectedLine) {
+              const matches = stopServesLine(f.properties?.desserte, selectedLine.name);
+              if (matches) {
+                fillColor = selectedLine.color;
+                radius = 7;
+                fillOpacity = 1;
+                weight = 1.5;
+                strokeColor = '#ffffff';
+                matchedLatLngs.push(latlng);
+              } else {
+                fillColor = '#334155';
+                radius = 2;
+                fillOpacity = 0.15;
+                weight = 0;
+              }
+            }
+
             return L.circleMarker(latlng, {
-              radius: 4,
-              fillColor: color,
-              color: '#000',
-              weight: 0.5,
-              opacity: 0.9,
-              fillOpacity: 0.75
+              radius, fillColor, color: strokeColor, weight, fillOpacity
             });
           },
-          onEachFeature: (feature, layer) => {
+          onEachFeature: (f, layer) => {
             layer.on('mouseover', () => {
-              layer.setStyle({ radius: 8, fillOpacity: 1, weight: 2, color: '#ffffff' });
-              updateInspector(feature.properties);
+              layer.setStyle({ radius: 9, fillOpacity: 1, weight: 2, color: '#fff' });
+              updateInspector(f.properties);
             });
             layer.on('mouseout', () => {
-              const z = feature.properties?.zone || 'null';
-              layer.setStyle({
-                radius: 4,
-                fillColor: ZONE_COLORS[z] || '#94a3b8',
-                color: '#000',
-                weight: 0.5,
-                fillOpacity: 0.75
-              });
+              renderMapStyleOnly(layer, f);
             });
           }
         }
       ).addTo(map);
 
-      // Update badge summary
-      const visibleCount = geoJsonLayer.getLayers().length;
-      statusCard.innerHTML = `Showing <strong>${visibleCount.toLocaleString()}</strong> of ${allFeatures.length.toLocaleString()} stops`;
+      // Auto-zoom to fit the route stops when a line is selected
+      if (selectedLine && matchedLatLngs.length > 0) {
+        const bounds = L.latLngBounds(matchedLatLngs);
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+      }
     }
 
-    // 5. Populate inspector panel with structured stop info
+    function renderMapStyleOnly(layer, f) {
+      const z = f.properties?.zone || 'null';
+      const defaultColor = ZONE_COLORS[z] || '#94a3b8';
+
+      if (selectedLine) {
+        const matches = stopServesLine(f.properties?.desserte, selectedLine.name);
+        if (matches) {
+          layer.setStyle({ radius: 7, fillColor: selectedLine.color, color: '#fff', weight: 1.5, fillOpacity: 1 });
+        } else {
+          layer.setStyle({ radius: 2, fillColor: '#334155', color: '#000', weight: 0, fillOpacity: 0.15 });
+        }
+      } else {
+        layer.setStyle({ radius: 3.5, fillColor: defaultColor, color: '#000', weight: 0.5, fillOpacity: 0.7 });
+      }
+    }
+
+    function selectLine(lineKey) {
+      selectedLine = linesMap.get(lineKey);
+      if (!selectedLine) return;
+
+      // Update badge
+      const badge = document.getElementById('active-line-badge');
+      badge.style.display = 'block';
+      badge.style.borderLeftColor = selectedLine.color;
+      document.getElementById('badge-line-name').innerText = `Ligne ${selectedLine.name}`;
+      document.getElementById('badge-terminals').innerText = selectedLine.traceName ? `(${selectedLine.traceName})` : '';
+
+      // Count stops
+      const count = allFeatures.filter(f => stopServesLine(f.properties?.desserte, selectedLine.name)).length;
+      document.getElementById('badge-count').innerText = `${count} stops found`;
+
+      renderMap();
+    }
+
+    function resetLineFilter() {
+      selectedLine = null;
+      document.getElementById('line-input').value = '';
+      document.getElementById('active-line-badge').style.display = 'none';
+      renderMap();
+    }
+
     function updateInspector(p) {
       if (!p) return;
-
       const makePill = (val) => val 
         ? `<span class="badge badge-ok">Yes</span>` 
         : `<span class="badge badge-no">No</span>`;
 
-      inspectorContent.innerHTML = `
+      document.getElementById('inspector-content').innerHTML = `
         <div style="font-size: 15px; font-weight: bold; color: #fff; margin-bottom: 2px;">${p.nom || 'Unnamed Stop'}</div>
-        <div class="sub">${p.commune || ''} ${p.insee ? `(${p.insee})` : ''} — ${p.adresse || 'No address'}</div>
+        <div class="sub">${p.commune || ''} — ${p.adresse || 'No address'}</div>
 
         <div class="prop-row"><span class="prop-label">Zone</span><span class="prop-val">${p.zone || 'None'}</span></div>
         <div class="prop-row"><span class="prop-label">Serving Lines</span><span class="prop-val" style="color: #38bdf8;">${p.desserte || 'None'}</span></div>
-        <div class="prop-row"><span class="prop-label">Wheelchair (PMR)</span><span class="prop-val">${makePill(p.pmr)}</span></div>
+        <div class="prop-row"><span class="prop-label">PMR (Wheelchair)</span><span class="prop-val">${makePill(p.pmr)}</span></div>
         <div class="prop-row"><span class="prop-label">Elevator</span><span class="prop-val">${makePill(p.ascenseur)}</span></div>
         <div class="prop-row"><span class="prop-label">Escalator</span><span class="prop-val">${makePill(p.escalator)}</span></div>
-        <div class="prop-row"><span class="prop-label">ID / GID</span><span class="prop-val">${p.id} / ${p.gid}</span></div>
-
-        <details style="margin-top: 10px; cursor: pointer;">
-          <summary style="color: #64748b; font-size: 11px;">View Raw JSON</summary>
-          <pre>${JSON.stringify(p, null, 2)}</pre>
-        </details>
       `;
     }
 
-    // Toggle all helper
-    function toggleAllZones(enable) {
-      document.querySelectorAll('#zone-checkboxes input').forEach(cb => {
-        cb.checked = enable;
-        if (enable) activeZones.add(cb.value);
-      });
-      if (!enable) activeZones.clear();
-      renderFilteredLayer();
-    }
-
-    loadDataset().catch(err => {
-      console.error(err);
-      statusCard.innerText = 'Error loading data: ' + err.message;
-    });
+    init();
   </script>
 </body>
 </html>
